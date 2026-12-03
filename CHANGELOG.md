@@ -1,15 +1,15 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 — 2026-11-21
 
 ### Changed
 
-- **Pi 1.x is supported.** The declared peer ranges for `@earendil-works/pi-ai`
-  and `@earendil-works/pi-coding-agent` widen from `>=0.75.0 <1.0.0` to
-  `>=0.75.0 <2.0.0`, and `@earendil-works/pi-tui` is now a declared optional
-  peer. The dev toolchain moves to `1.1.0` and `packageManager` to pnpm
-  `12.10.0`. Freshly published 1.1.0 packages are exempted from the
-  minimum-release-age gate so a clean install resolves them.
+- **Pi 1.x is supported.** All host packages (`@earendil-works/pi-agent-core`,
+  `pi-ai`, `pi-coding-agent`, `pi-tui`, plus `typebox`) are declared as optional
+  host-provided peers with `"*"` ranges per Pi's extension package contract —
+  the host pi supplies them at load time, so a fresh install resolves without
+  the peers present. The dev toolchain pins move to `1.5.2` and `packageManager`
+  to pnpm `12.10.0`.
 - `edit`: safe-save persistence contract for the write path
   (`edit/pipeline/execute.ts`). Ordinary single-link regular files persist
   via sibling-temp + rename (atomic pathname replacement, mode restored,
@@ -25,6 +25,13 @@
 
 ### Fixed
 
+- `edit`: stringified `edits` payloads whose JSON is missing the OPENING quote on a key
+  (`[{"newText":"AAA",oldText":"BBB"}]` — observed live, glm-5.3, 7 calls in one session;
+  native answered `edits.0: must be object`) now repair deterministically via a new
+  `repairMissingKeyQuotes` lenient parse attempt. It runs before the under-escape repair,
+  which for this corruption produced a wrong-but-valid parse (oldText's content glued into
+  the newText value) surfacing as a misleading `must have required properties oldText`
+  schema error that drove byte-identical retries.
 - `edit`: a classified target that vanishes between stat and commit now
   fails with `file-not-found` instead of silently resurrecting a deleted
   pathname via tmp+rename or the hardlink direct write; an unstattable temp
