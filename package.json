@@ -1,6 +1,6 @@
 {
   "name": "pi-edit-guard",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Override the built-in edit tool in pi coding agent to make edits reliable where models fail or struggle with the built-in one",
   "keywords": [
     "code-editing",
@@ -30,6 +30,9 @@
     "src/**/*.ts",
     "!src/**/*.test.ts",
     "extension.ts",
+    "scripts/prepare.mjs",
+    "tsconfig.json",
+    "tsup.config.ts",
     "LICENSE",
     "README.md"
   ],
@@ -50,12 +53,16 @@
     "replay": "jiti scripts/replay-session-fixtures.mjs",
     "replay:live": "jiti scripts/replay-live-failures.mjs",
     "prepare": "node scripts/prepare.mjs",
+    "postinstall": "node scripts/prepare.mjs",
     "pool": "jiti scripts/build-failure-pool.mjs",
     "score": "jiti scripts/score-chain.mjs",
     "score:fixtures": "jiti scripts/score-chain.mjs --fixtures --out score-report-fixtures.json",
     "baseline": "jiti scripts/snapshot-baseline.mjs"
   },
-  "dependencies": {},
+  "dependencies": {
+    "tsup": "^9.0.0",
+    "typescript": "^7.0.0"
+  },
   "devDependencies": {
     "@earendil-works/pi-agent-core": "1.5.2",
     "@earendil-works/pi-ai": "1.5.2",
@@ -68,9 +75,7 @@
     "oxfmt": "^0.79.0",
     "oxlint": "^1.70.0",
     "simple-git-hooks": "^2.14.0",
-    "tsup": "^9.0.0",
     "typebox": "1.4.7",
-    "typescript": "^7.0.0",
     "vitest": "^5.1.0"
   },
   "peerDependencies": {

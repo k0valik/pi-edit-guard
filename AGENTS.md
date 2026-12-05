@@ -67,12 +67,14 @@ After any change: `pnpm typecheck && pnpm lint`.
 ## Packaging
 
 - **Type:** ESM (`"type": "module"`)
-- **Main entry:** `dist/index.js` (prebuilt; `src/extension.ts` is the dev/jiti fallback)
-- **Backward-compat entry:** `extension.ts` (re-exports `src/extension.ts` for existing `pi.extensions` entries)
+- **Main entry:** `dist/index.js` (built by `postinstall`/`prepare`; `pi.extensions` points here)
+- **Backward-compat entry:** `extension.ts` (re-exports `src/extension.ts`; not a pi loader fallback)
 - **Build:** `tsup` bundles to `dist/` (ESM, tree-shaken, external pi deps)
+- **Install requirement:** `tsup` and `typescript` are **production** dependencies. Pi's git install runs `pnpm install --prod`, so a devDependency-only builder is absent and `dist/` would not exist. pnpm 12 `--prod` runs `postinstall` but skips `prepare`, so both hooks call `scripts/prepare.mjs`; it fails closed if `tsup` is missing.
+- **Loader truth:** pi treats declared `pi.extensions` entries as authoritative. A missing `dist/index.js` does **not** fall back to `extension.ts`, `src/extension.ts`, or directory auto-discovery.
 - **Workspace:** `pnpm-workspace.yaml` allows native builds for `@google/genai`, `esbuild`, `protobufjs`, and `simple-git-hooks`
-- **Dependencies:** No runtime dependencies. pi packages are optional peer dependencies.
-- **Published as:** Private (`"private": true`) — installed from git
+- **Dependencies:** Runtime dependencies are build-only (`tsup`, `typescript`). pi packages are optional peer dependencies.
+- **Published as:** npm package (tag-triggered publish workflow) and installable from git
 
 ---
 

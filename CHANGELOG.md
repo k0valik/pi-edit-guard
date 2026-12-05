@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.2.1 — 2026-12-05
+
+### Fixed
+
+- **Git installs now actually load the extension.** Pi's git install runs
+  `pnpm install --prod`, so `tsup` (previously a devDependency) was absent.
+  `prepare` silently skipped the build, `dist/index.js` did not exist, and pi
+  loaded nothing: declared `pi.extensions` entries are authoritative and do
+  not fall back to `extension.ts` or source discovery. `tsup` and `typescript`
+  are now production dependencies, and the build hook exits non-zero when the
+  builder is unavailable. It runs from `postinstall` (pnpm 12 `--prod` runs
+  `postinstall` but skips `prepare`) and from `prepare` for pack/publish. A
+  clean runtime clone now builds `dist/index.js` during install; registry
+  tarballs skip the rebuild because they already ship `dist/`.
+- Added a package-manifest regression test covering the production builder
+  dependencies, the declared bundle entry, the tarball build inputs, the
+  fail-closed path, and the shipped-bundle skip.
+
 ## 0.2.0 — 2026-11-21
 
 ### Changed

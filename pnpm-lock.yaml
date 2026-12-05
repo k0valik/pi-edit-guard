@@ -190,6 +190,13 @@ settings:
 importers:
 
   .:
+    dependencies:
+      tsup:
+        specifier: ^9.0.0
+        version: 9.0.0(jiti@2.7.0)(postcss@8.5.25)(typescript@7.0.2)(yaml@2.9.0)
+      typescript:
+        specifier: ^7.0.0
+        version: 7.0.2
     devDependencies:
       '@earendil-works/pi-agent-core':
         specifier: 1.5.2
@@ -224,15 +231,9 @@ importers:
       simple-git-hooks:
         specifier: ^2.14.0
         version: 2.14.0
-      tsup:
-        specifier: ^9.0.0
-        version: 9.0.0(jiti@2.7.0)(postcss@8.5.25)(typescript@7.0.2)(yaml@2.9.0)
       typebox:
         specifier: 1.4.7
         version: 1.4.7
-      typescript:
-        specifier: ^7.0.0
-        version: 7.0.2
       vitest:
         specifier: ^5.1.0
         version: 5.1.1(@opentelemetry/api@1.9.0)(@types/node@26.6.6)(vite@8.2.0(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.0))
