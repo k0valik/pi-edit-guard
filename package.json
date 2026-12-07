@@ -64,18 +64,18 @@
     "typescript": "^7.0.0"
   },
   "devDependencies": {
-    "@earendil-works/pi-agent-core": "1.5.2",
-    "@earendil-works/pi-ai": "1.5.2",
-    "@earendil-works/pi-coding-agent": "1.5.2",
-    "@earendil-works/pi-tui": "1.5.2",
+    "@earendil-works/pi-agent-core": "1.8.0",
+    "@earendil-works/pi-ai": "1.8.0",
+    "@earendil-works/pi-coding-agent": "1.8.0",
+    "@earendil-works/pi-tui": "1.8.0",
     "@types/node": "^26.6.6",
     "diff": "9.0.0",
     "jiti": "^2.7.0",
     "lint-staged": "^17.0.8",
-    "oxfmt": "^0.79.0",
+    "oxfmt": "^0.81.0",
     "oxlint": "^1.70.0",
     "simple-git-hooks": "^2.14.0",
-    "typebox": "1.4.7",
+    "typebox": "1.4.8",
     "vitest": "^5.1.0"
   },
   "peerDependencies": {
