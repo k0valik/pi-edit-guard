@@ -355,8 +355,8 @@ actionable suffixes (no-such-file with an empty-path special case, permission de
 with stale-read/whitespace hints, offset beyond end of file; everything unmatched gets a `[toolName]` prefix;
 telemetry `stormbreaker.enhanced`) and **loop breaking** (`tool_execution_end`, pure state in
 `resilience/stormbreaker.ts`): failures land in a per-tool sliding window (last 10), each normalized into a
-signature (paths → `<path>`, line numbers → `line N`, ISO timestamps → `<timestamp>`, hex → `<hex>`, capped at 200
-chars; interleaved A,B,A,B,A patterns count). Any single signature reaching the threshold (default 3, clamped
+signature (paths → `<path>`, line numbers → `line N`, ISO timestamps → `<timestamp>`, hex → `<hex>`; full
+normalized text, no truncation; interleaved A,B,A,B,A patterns count). Any single signature reaching the threshold (default 3, clamped
 1–10) breaks the loop: `ctx.abort()`, a user-visible message plus an `edit-guard:stormbreaker` session entry
 (`triggerTurn: false`), a UI warning notification, and a scheduled follow-up retry prompt
 (`buildRetryGuidance` in `platform/hooks/stormbreaker.ts`) after `stormbreakerRetryDelayMs`

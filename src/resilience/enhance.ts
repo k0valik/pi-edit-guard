@@ -15,30 +15,22 @@
  * "Error: open /foo/bar.txt: no such file" and "Error: open /baz/qux.txt: no such file"
  * are considered the same failure class.
  */
-/**
- * Signature length cap. Sized to match extractErrorText's 500-char input cap
- * so the signature layer adds no ADDITIONAL loss beyond what extraction
- * already applies — distinct errors that share a long boilerplate header
- * must not collapse into one loop-break signature merely because the cap
- * bit before their distinguishing tail.
- */
-export const SIGNATURE_MAX_CHARS = 500;
-
 export function errorSignature(toolName: string, errorText: string): string {
   const normalized = errorText
     .replace(/\/[^\s:]+/g, "<path>") // file paths
     .replace(/line \d+/gi, "line N") // line numbers
     .replace(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/g, "<timestamp>") // ISO timestamps
-    .replace(/\b0x[0-9a-f]+\b/gi, "<hex>") // hex addresses
-    .slice(0, SIGNATURE_MAX_CHARS);
+    .replace(/\b0x[0-9a-f]+\b/gi, "<hex>"); // hex addresses
   return `${toolName}:${normalized}`;
 }
 
 /**
- * Extract the error message from a tool result's content array.
+ * Extract the complete error message from a tool result's content array.
  *
  * Tool results contain `(TextContent | ImageContent)[]`. We concatenate
- * all text content to produce an error signature for storm-breaker dedup.
+ * all text content; no truncation here — the model must see the full error
+ * and the signature must distinguish errors that differ only after a long
+ * shared boilerplate header.
  */
 export function extractErrorText(
   content: { type: string; text?: string; data?: string }[],
@@ -46,8 +38,7 @@ export function extractErrorText(
   return content
     .filter((c) => c.type === "text" && c.text)
     .map((c) => c.text!)
-    .join("\n")
-    .slice(0, 500); // cap for dedup signature
+    .join("\n");
 }
 
 /**

@@ -8,7 +8,7 @@ import {
   incrementPerTool,
   MAX_WINDOW_SIZE,
 } from "../src/resilience/stormbreaker.js";
-import { errorSignature, enhanceError } from "../src/resilience/enhance.js";
+import { errorSignature, enhanceError, extractErrorText } from "../src/resilience/enhance.js";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { createPiMock, makeCtx } from "../packages/pi-base/src/pi-mock.js";
 import { buildRetryGuidance, registerStormBreaker } from "../src/platform/hooks/stormbreaker.js";
@@ -31,6 +31,13 @@ describe("errorSignature", () => {
   it("includes tool name", () => {
     const sig = errorSignature("patch", "some error");
     expect(sig.startsWith("patch:")).toBe(true);
+  });
+});
+
+describe("extractErrorText", () => {
+  it("preserves text longer than 500 chars", () => {
+    const text = `${"a".repeat(700)}TAIL_MARKER`;
+    expect(extractErrorText([{ type: "text", text }])).toBe(text);
   });
 });
 
@@ -72,6 +79,12 @@ describe("extractResultText", () => {
   it("returns empty string for empty result", () => {
     expect(extractResultText(null)).toBe("");
     expect(extractResultText(undefined)).toBe("");
+  });
+
+  it("preserves content longer than 500 chars", () => {
+    const text = `${"b".repeat(700)}TAIL_MARKER`;
+    const result = { content: [{ type: "text", text }] };
+    expect(extractResultText(result)).toBe(text);
   });
 });
 
@@ -309,6 +322,13 @@ describe("errorSignature — collision resistance", () => {
     // Pre-fix both truncated to the identical 200-char head.
     expect(errorSignature("edit", a)).not.toBe(errorSignature("edit", b));
   });
+
+  it("does not collapse distinct errors sharing a prefix longer than 500 chars", () => {
+    const head = "boilerplate ".repeat(60);
+    const a = head + "alpha-tail";
+    const b = head + "bravo-tail";
+    expect(errorSignature("bash", a)).not.toBe(errorSignature("bash", b));
+  });
 });
 
 describe("enhanceError — empty-path detection", () => {
@@ -358,6 +378,22 @@ describe("registerStormBreaker tool_result content preservation", () => {
       data: "aGVsbG8=",
       mimeType: "image/png",
     });
+  });
+
+  it("keeps the full error text beyond 500 chars", async () => {
+    const pi = createPiMock();
+    registerStormBreaker(pi as unknown as ExtensionAPI);
+    const long = `${"x".repeat(800)}TAIL_MARKER`;
+
+    const returned = (await pi.emit("tool_result", {
+      isError: true,
+      toolName: "bash",
+      content: [{ type: "text", text: long }],
+    })) as { content?: Array<{ type: string; text?: string }> } | undefined;
+
+    expect(returned).toBeDefined();
+    expect(returned!.content).toHaveLength(1);
+    expect(returned!.content![0].text).toBe(`[bash] ${long}`);
   });
 });
 
