@@ -1407,7 +1407,8 @@ export function createSettingsModalBody<F extends Field>(
       if (submenu) {
         // Render the submenu inside the same frame so the popup chrome
         // doesn't change shape mid-flow.
-        const lines = submenu.render(frameContentWidth(width));
+        // pi-tui 1.6+ returns readonly string[] from Component.render.
+        const lines = [...submenu.render(frameContentWidth(width))];
         const opts: FrameOptions = {
           title: submenuTitle(submenuKey),
           fixedInnerRows: inner,
