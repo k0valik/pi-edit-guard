@@ -9,14 +9,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import {
-  deepMerge,
-  deleteConfig,
-  getExtensionsDir,
-  loadConfig,
-  readConfig,
-  writeConfig,
-} from "../src/config.js";
+import { deepMerge, getExtensionsDir, loadConfig, readConfig, writeConfig } from "../src/config.js";
 
 // ── Helpers ─────────────────────────────────────────────────────────
 
@@ -115,24 +108,6 @@ describe("writeConfig", () => {
     writeFileSync(join(globalDir, "cfg.json"), JSON.stringify({ old: true }));
     writeConfig("cfg.json", { new: true }, globalDir);
     expect(readConfig("cfg.json", globalDir)).toEqual({ new: true });
-    cleanup();
-  });
-});
-
-// ── deleteConfig ─────────────────────────────────────────────────────
-
-describe("deleteConfig", () => {
-  it("removes file if it exists", () => {
-    const { globalDir, cleanup } = setupDirs("delete-exists");
-    writeFileSync(join(globalDir, "del.json"), JSON.stringify({ a: 1 }));
-    deleteConfig("del.json", globalDir);
-    expect(readConfig("del.json", globalDir)).toBeNull();
-    cleanup();
-  });
-
-  it("does not throw if file does not exist", () => {
-    const { globalDir, cleanup } = setupDirs("delete-nonexistent");
-    expect(() => deleteConfig("nonexistent.json", globalDir)).not.toThrow();
     cleanup();
   });
 });

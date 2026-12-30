@@ -72,8 +72,6 @@ function guardRealDir(
   configDir: string | undefined,
   operation: "write" | "delete",
 ): boolean {
-  // Explicit configDir — caller's responsibility
-  if (configDir !== undefined) return true;
   // Not in vitest — real pi process, allowed
   if (process.env.VITEST !== "true") return true;
 
@@ -81,9 +79,8 @@ function guardRealDir(
   if (isRealDir(dir)) {
     console.warn(
       `[pi-base] Blocked ${operation} of "${filename}" — running in vitest ` +
-        `without explicit configDir, and the target directory (${dir}) ` +
-        `looks like a real user home. ` +
-        `Pass an explicit configDir parameter to enable ${operation}s in tests.`,
+        `against a directory that looks like a real user home (${dir}). ` +
+        `Use an explicit configDir under the OS temp dir in tests.`,
     );
     return false;
   }

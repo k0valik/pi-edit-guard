@@ -1,5 +1,5 @@
 /**
- * TDD tests for scope action confirm (reset/delete) in the settings modal.
+ * TDD tests for scope reset confirm in the settings modal.
  *
  * Ported from pi-blackhole-dev: verifies cancel-first ordering and
  * destructive-action warning text.
@@ -97,43 +97,6 @@ describe("createSettingsModalBody — scope action confirm", () => {
     expect(cancelIdx).toBeLessThan(resetGlobalIdx);
   });
 
-  it("delete scope confirm has Cancel pre-selected (index 0)", () => {
-    const onDeleteScope = vi.fn();
-    const fields: Field[] = [{ key: "x", type: "boolean", label: "X", value: false }];
-    const body = createSettingsModalBody(
-      {
-        title: "test",
-        configFilename: "test-config.json",
-        defaults: { x: false },
-        fields,
-        mode: "buffered",
-        onSave: vi.fn(),
-        onDeleteScope,
-      },
-      { tui: fakeTui(), theme: fakeTheme(), ctx: fakeCtx(), close: vi.fn() },
-    );
-
-    body.render(80);
-    // When only onDeleteScope is provided: Tab sequence is
-    // Global -> Project Local -> Delete
-    body.handleInput?.("\t"); // Tab to Project Local
-    body.handleInput?.("\t"); // Tab to Delete action row
-    body.handleInput?.("\r"); // Enter -> mounts scope action confirm for delete
-
-    const output = body.render(80).join("\n");
-    // Cancel should be the first option (pre-selected at index 0)
-    expect(output).toContain("Cancel");
-    // The destructive option should come after Cancel
-    const cancelIdx = output.indexOf("Cancel");
-    const deleteGlobalIdx = output.indexOf("Delete config (global)");
-    const deleteProjectIdx = output.indexOf("Delete config (project-local)");
-    expect(cancelIdx).toBeGreaterThanOrEqual(0);
-    expect(deleteGlobalIdx).toBeGreaterThanOrEqual(0);
-    expect(deleteProjectIdx).toBeGreaterThanOrEqual(0);
-    expect(cancelIdx).toBeLessThan(deleteGlobalIdx);
-    expect(cancelIdx).toBeLessThan(deleteProjectIdx);
-  });
-
   it("scope action confirm shows destructive warning for reset", () => {
     const onResetScope = vi.fn();
     const fields: Field[] = [{ key: "x", type: "boolean", label: "X", value: false }];
@@ -157,30 +120,5 @@ describe("createSettingsModalBody — scope action confirm", () => {
 
     const output = body.render(80).join("\n");
     expect(output).toContain("reset your config to defaults");
-  });
-
-  it("scope action confirm shows destructive warning for delete", () => {
-    const onDeleteScope = vi.fn();
-    const fields: Field[] = [{ key: "x", type: "boolean", label: "X", value: false }];
-    const body = createSettingsModalBody(
-      {
-        title: "test",
-        configFilename: "test-config.json",
-        defaults: { x: false },
-        fields,
-        mode: "buffered",
-        onSave: vi.fn(),
-        onDeleteScope,
-      },
-      { tui: fakeTui(), theme: fakeTheme(), ctx: fakeCtx(), close: vi.fn() },
-    );
-
-    body.render(80);
-    body.handleInput?.("\t"); // Tab to Project Local
-    body.handleInput?.("\t"); // Tab to Delete action row
-    body.handleInput?.("\r"); // Enter -> delete confirm
-
-    const output = body.render(80).join("\n");
-    expect(output).toContain("permanently delete your config file");
   });
 });

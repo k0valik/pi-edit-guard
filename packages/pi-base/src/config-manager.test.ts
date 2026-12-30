@@ -5,12 +5,11 @@
  */
 
 import { describe, expect, it, vi, afterEach, beforeEach } from "vitest";
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync, readFileSync, existsSync } from "node:fs";
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ConfigManager, type ConfigManagerOptions } from "./config-manager.ts";
 import { deepEqual, checkConfigFile } from "./config.ts";
-import { createSettingsModal } from "./settings/modal.ts";
 
 // Mock the settings module so openSettings doesn't try to render a real modal
 const mockOpenSettingsModal = vi.hoisted(() => vi.fn());
@@ -18,8 +17,7 @@ vi.mock("./settings/index.ts", () => ({
   openSettingsModal: mockOpenSettingsModal,
 }));
 
-import type { Field, SettingsModalOptions } from "./settings/types.ts";
-import type { Theme } from "@earendil-works/pi-coding-agent";
+import type { Field } from "./settings/types.ts";
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 
 // ─────────────────────────────────────────────────────────────────────
@@ -623,190 +621,31 @@ describe("ConfigManager.openSettings()", () => {
   });
 });
 
-describe("default scope action handlers — file behavior", () => {
-  let tempDir: string;
-
+// ── openSettings globalConfigDir plumbing (ported from blackhole) ──
+describe("openSettings() globalConfigDir", () => {
   beforeEach(() => {
-    tempDir = mkdtempSync(join(tmpdir(), "scope-action-test-"));
-    process.env.PI_CODING_AGENT_DIR = tempDir;
+    mockOpenSettingsModal.mockReset();
   });
 
-  afterEach(() => {
-    delete process.env.PI_CODING_AGENT_DIR;
-    rmSync(tempDir, { recursive: true, force: true });
+  it("passes globalConfigDir through to the modal options", async () => {
+    const ctx = {} as ExtensionContext;
+    const onUserSave = vi.fn();
+    const mgr = createManager();
+
+    await mgr.openSettings(ctx, tempDir, onUserSave, tempDir);
+
+    const opts = mockOpenSettingsModal.mock.calls[0][1];
+    expect(opts.globalConfigDir).toBe(tempDir);
   });
 
-  function fakeTheme() {
-    const passthrough = (_color: string, text: string): string => text;
-    return {
-      fg: passthrough,
-      bg: passthrough,
-      bold: (t: string) => t,
-      italic: (t: string) => t,
-      underline: (t: string) => t,
-      inverse: (t: string) => t,
-      strikethrough: (t: string) => t,
-    } as unknown as Theme;
-  }
+  it("passes undefined globalConfigDir when not provided", async () => {
+    const ctx = {} as ExtensionContext;
+    const onUserSave = vi.fn();
+    const mgr = createManager();
 
-  it("default onResetScope preserves unknown keys and removes known keys", async () => {
-    const fn = "test-config.json";
-    const defaults = { foo: "bar", baz: "qux" } as Record<string, unknown>;
+    await mgr.openSettings(ctx, tempDir, onUserSave);
 
-    const globalDir = join(tempDir, "extensions");
-    mkdirSync(globalDir, { recursive: true });
-    writeFileSync(
-      join(globalDir, fn),
-      JSON.stringify({
-        foo: "override",
-        baz: "override",
-        extra: "unknown-should-survive",
-      }),
-    );
-
-    const ctx = {
-      cwd: tempDir,
-      ui: { notify: vi.fn() },
-    } as unknown as ExtensionContext;
-
-    const options: SettingsModalOptions = {
-      configFilename: fn,
-      defaults,
-      fields: [],
-    };
-
-    const factory = createSettingsModal(ctx, options);
-    factory(
-      { terminal: { rows: 40 }, requestRender: vi.fn() } as any,
-      fakeTheme(),
-      {} as any,
-      vi.fn(),
-    );
-
-    await options.onResetScope!("global");
-
-    const content = JSON.parse(readFileSync(join(globalDir, fn), "utf-8"));
-    expect(content.foo).toBeUndefined();
-    expect(content.baz).toBeUndefined();
-    expect(content.extra).toBe("unknown-should-survive");
-  });
-
-  it("default onDeleteScope removes the entire config file", async () => {
-    const fn = "test-config.json";
-    const globalDir = join(tempDir, "extensions");
-    mkdirSync(globalDir, { recursive: true });
-    writeFileSync(join(globalDir, fn), JSON.stringify({ foo: "bar" }));
-
-    const ctx = {
-      cwd: tempDir,
-      ui: { notify: vi.fn() },
-    } as unknown as ExtensionContext;
-
-    const options: SettingsModalOptions = {
-      configFilename: fn,
-      defaults: {},
-      fields: [],
-    };
-
-    const factory = createSettingsModal(ctx, options);
-    factory(
-      { terminal: { rows: 40 }, requestRender: vi.fn() } as any,
-      fakeTheme(),
-      {} as any,
-      vi.fn(),
-    );
-
-    await options.onDeleteScope!("global");
-
-    expect(existsSync(join(globalDir, fn))).toBe(false);
-  });
-
-  it("default onResetScope deletes file entirely when no unknown keys remain", async () => {
-    const fn = "test-config.json";
-    const globalDir = join(tempDir, "extensions");
-    mkdirSync(globalDir, { recursive: true });
-    writeFileSync(join(globalDir, fn), JSON.stringify({ foo: "bar" }));
-
-    const ctx = {
-      cwd: tempDir,
-      ui: { notify: vi.fn() },
-    } as unknown as ExtensionContext;
-
-    const options: SettingsModalOptions = {
-      configFilename: fn,
-      defaults: { foo: "bar" },
-      fields: [],
-    };
-
-    const factory = createSettingsModal(ctx, options);
-    factory(
-      { terminal: { rows: 40 }, requestRender: vi.fn() } as any,
-      fakeTheme(),
-      {} as any,
-      vi.fn(),
-    );
-
-    await options.onResetScope!("global");
-
-    expect(existsSync(join(globalDir, fn))).toBe(false);
-  });
-
-  it("default onDeleteScope for project scope uses cwd/.pi", async () => {
-    const fn = "test-config.json";
-    const projectDir = join(tempDir, ".pi");
-    mkdirSync(projectDir, { recursive: true });
-    writeFileSync(join(projectDir, fn), JSON.stringify({ foo: "bar" }));
-
-    const ctx = {
-      cwd: tempDir,
-      ui: { notify: vi.fn() },
-    } as unknown as ExtensionContext;
-
-    const options: SettingsModalOptions = {
-      configFilename: fn,
-      defaults: {},
-      fields: [],
-    };
-
-    const factory = createSettingsModal(ctx, options);
-    factory(
-      { terminal: { rows: 40 }, requestRender: vi.fn() } as any,
-      fakeTheme(),
-      {} as any,
-      vi.fn(),
-    );
-
-    await options.onDeleteScope!("project");
-
-    expect(existsSync(join(projectDir, fn))).toBe(false);
-  });
-
-  // ── openSettings globalConfigDir plumbing (ported from blackhole) ──
-  describe("openSettings() globalConfigDir", () => {
-    beforeEach(() => {
-      mockOpenSettingsModal.mockReset();
-    });
-
-    it("passes globalConfigDir through to the modal options", async () => {
-      const ctx = {} as ExtensionContext;
-      const onUserSave = vi.fn();
-      const mgr = createManager();
-
-      await mgr.openSettings(ctx, tempDir, onUserSave, tempDir);
-
-      const opts = mockOpenSettingsModal.mock.calls[0][1];
-      expect(opts.globalConfigDir).toBe(tempDir);
-    });
-
-    it("passes undefined globalConfigDir when not provided", async () => {
-      const ctx = {} as ExtensionContext;
-      const onUserSave = vi.fn();
-      const mgr = createManager();
-
-      await mgr.openSettings(ctx, tempDir, onUserSave);
-
-      const opts = mockOpenSettingsModal.mock.calls[0][1];
-      expect(opts.globalConfigDir).toBeUndefined();
-    });
+    const opts = mockOpenSettingsModal.mock.calls[0][1];
+    expect(opts.globalConfigDir).toBeUndefined();
   });
 });

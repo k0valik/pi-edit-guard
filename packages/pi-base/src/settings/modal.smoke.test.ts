@@ -23,9 +23,8 @@ import type { TUI } from "@earendil-works/pi-tui";
 beforeAll(() => {
   initTheme();
 });
-import { createSettingsModal } from "./modal.ts";
 import { createSettingsModalBody } from "./body.ts";
-import type { Field, SettingsModalOptions } from "./types.ts";
+import type { Field } from "./types.ts";
 
 // ─────────────────────────────────────────────────────────────────────
 // Stubs
@@ -1129,120 +1128,5 @@ describe("createSettingsModalBody — happy paths", () => {
     // Left from 15 -> step down to 10
     body.handleInput?.("\x1b[D");
     expect(onChange).toHaveBeenCalledWith("num", 10, expect.objectContaining({ key: "num" }));
-  });
-});
-
-describe("createSettingsModal — default scope action handlers", () => {
-  const fakeKeybindings = {} as any;
-
-  it("injects default onResetScope and onDeleteScope when configFilename is set but handlers are absent", () => {
-    const ctx = { ...fakeCtx(), cwd: "/tmp/test-inject" };
-    const options: SettingsModalOptions = {
-      configFilename: "test-config.json",
-      defaults: { foo: "bar" },
-      fields: [{ key: "foo", type: "string", label: "Foo", value: "bar" }],
-    };
-
-    const factory = createSettingsModal(ctx, options);
-    factory(fakeTui(), fakeTheme(), fakeKeybindings, vi.fn());
-
-    expect(options.onResetScope).toBeDefined();
-    expect(typeof options.onResetScope).toBe("function");
-    expect(options.onDeleteScope).toBeDefined();
-    expect(typeof options.onDeleteScope).toBe("function");
-  });
-
-  it("does NOT inject scope action handlers when configFilename is absent", () => {
-    const ctx = { ...fakeCtx(), cwd: "/tmp/test-no-inject" };
-    const options: SettingsModalOptions = {
-      fields: [{ key: "foo", type: "string", label: "Foo", value: "bar" }],
-    };
-
-    const factory = createSettingsModal(ctx, options);
-    factory(fakeTui(), fakeTheme(), fakeKeybindings, vi.fn());
-
-    expect(options.onResetScope).toBeUndefined();
-    expect(options.onDeleteScope).toBeUndefined();
-  });
-
-  it("preserves explicit onResetScope when provided alongside configFilename", () => {
-    const customReset = vi.fn();
-    const ctx = { ...fakeCtx(), cwd: "/tmp/test-custom-reset" };
-    const options: SettingsModalOptions = {
-      configFilename: "test-config.json",
-      defaults: { foo: "bar" },
-      fields: [{ key: "foo", type: "string", label: "Foo", value: "bar" }],
-      onResetScope: customReset,
-    };
-
-    const factory = createSettingsModal(ctx, options);
-    factory(fakeTui(), fakeTheme(), fakeKeybindings, vi.fn());
-
-    expect(options.onResetScope).toBe(customReset);
-    expect(options.onDeleteScope).toBeDefined();
-    expect(typeof options.onDeleteScope).toBe("function");
-  });
-
-  it("preserves explicit onDeleteScope when provided alongside configFilename", () => {
-    const customDelete = vi.fn();
-    const ctx = { ...fakeCtx(), cwd: "/tmp/test-custom-delete" };
-    const options: SettingsModalOptions = {
-      configFilename: "test-config.json",
-      defaults: { foo: "bar" },
-      fields: [{ key: "foo", type: "string", label: "Foo", value: "bar" }],
-      onDeleteScope: customDelete,
-    };
-
-    const factory = createSettingsModal(ctx, options);
-    factory(fakeTui(), fakeTheme(), fakeKeybindings, vi.fn());
-
-    expect(options.onResetScope).toBeDefined();
-    expect(typeof options.onResetScope).toBe("function");
-    expect(options.onDeleteScope).toBe(customDelete);
-  });
-
-  it("uses globalConfigDir in auto-injected onResetScope/onDeleteScope when provided", async () => {
-    const { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } = require("node:fs");
-    const { tmpdir } = require("node:os");
-    const { join } = require("node:path");
-
-    const tmpDir = mkdtempSync(join(tmpdir(), "pi-modal-test-"));
-    const globalDir = join(tmpDir, "extensions");
-    const projectDir = join(tmpDir, "project");
-    mkdirSync(globalDir, { recursive: true });
-    mkdirSync(join(projectDir, ".pi"), { recursive: true });
-
-    const ctx = { ...fakeCtx(), cwd: projectDir };
-    const options: SettingsModalOptions = {
-      configFilename: "test-config.json",
-      defaults: { foo: "bar" },
-      fields: [{ key: "foo", type: "string", label: "Foo", value: "bar" }],
-      globalConfigDir: globalDir,
-    };
-
-    const factory = createSettingsModal(ctx, options);
-    factory(fakeTui(), fakeTheme(), fakeKeybindings, vi.fn());
-
-    // Write a global config with unknown key
-    writeFileSync(
-      join(globalDir, "test-config.json"),
-      JSON.stringify({ foo: "override", extra: "unknown" }),
-    );
-    // Write a project config
-    writeFileSync(join(projectDir, ".pi", "test-config.json"), JSON.stringify({ foo: "project" }));
-
-    // Reset global scope
-    await options.onResetScope!("global");
-    const globalContent = JSON.parse(readFileSync(join(globalDir, "test-config.json"), "utf-8"));
-    expect(globalContent).toEqual({ extra: "unknown" });
-
-    // Reset project scope
-    await options.onResetScope!("project");
-    // File should be deleted entirely since no unknown keys remain
-    const projectFile = join(projectDir, ".pi", "test-config.json");
-    expect(() => readFileSync(projectFile, "utf-8")).toThrow();
-
-    // Cleanup
-    rmSync(tmpDir, { recursive: true, force: true });
   });
 });
