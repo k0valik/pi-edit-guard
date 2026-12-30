@@ -191,6 +191,9 @@ importers:
 
   .:
     dependencies:
+      diff:
+        specifier: 9.0.0
+        version: 9.0.0
       tsup:
         specifier: ^9.0.0
         version: 9.0.0(jiti@2.7.0)(postcss@8.5.25)(typescript@7.0.2)(yaml@2.9.0)
@@ -213,9 +216,6 @@ importers:
       '@types/node':
         specifier: ^26.6.6
         version: 26.6.6
-      diff:
-        specifier: 9.0.0
-        version: 9.0.0
       jiti:
         specifier: ^2.7.0
         version: 2.7.0

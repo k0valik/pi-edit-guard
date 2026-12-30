@@ -60,6 +60,7 @@
     "baseline": "jiti scripts/snapshot-baseline.mjs"
   },
   "dependencies": {
+    "diff": "9.0.0",
     "tsup": "^9.0.0",
     "typescript": "^7.0.0"
   },
@@ -69,7 +70,6 @@
     "@earendil-works/pi-coding-agent": "1.12.0",
     "@earendil-works/pi-tui": "1.12.0",
     "@types/node": "^26.6.6",
-    "diff": "9.0.0",
     "jiti": "^2.7.0",
     "lint-staged": "^17.0.8",
     "oxfmt": "^0.79.0",

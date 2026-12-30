@@ -25,11 +25,13 @@ const manifest: Manifest = JSON.parse(
  * do not fall back to `extension.ts` or source discovery.
  */
 describe("package manifest — installable build", () => {
-  it("declares the builder as a production dependency", () => {
+  it("declares bundle-time dependencies as production dependencies", () => {
     expect(manifest.dependencies?.tsup).toBeDefined();
     expect(manifest.dependencies?.typescript).toBeDefined();
+    expect(manifest.dependencies?.diff).toBeDefined();
     expect(manifest.devDependencies?.tsup).toBeUndefined();
     expect(manifest.devDependencies?.typescript).toBeUndefined();
+    expect(manifest.devDependencies?.diff).toBeUndefined();
   });
 
   it("points pi.extensions at the bundle built by the install hooks", () => {
