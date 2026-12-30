@@ -149,7 +149,7 @@ describe("live failures — repair pipeline turns recorded errors into applies",
     );
     expect(isError).toBe(false);
     expect(text).toContain("Patched");
-    expect(prepared.edits[0]!.anchor).toBeTruthy();
+    expect((prepared.edits[0] as { anchor?: string }).anchor).toBeTruthy();
   });
 
   // Insertion attempts (stepfun, 2026-08): { anchor, newText } with no

@@ -83,6 +83,17 @@ describe("edit override — native contract parity", () => {
     );
   });
 
+  it("does not expose the removed anchor field in schema, description, or guidelines", () => {
+    const registered = pi.tools[0] as {
+      description: string;
+      promptGuidelines?: string[];
+      parameters?: unknown;
+    };
+    expect(registered.description.toLowerCase()).not.toContain("anchor");
+    expect((registered.promptGuidelines ?? []).join("\n").toLowerCase()).not.toContain("anchor");
+    expect(JSON.stringify(registered.parameters ?? {})).not.toContain('"anchor"');
+  });
+
   it("success text + details shape match native (diff/patch/firstChangedLine)", async () => {
     const file = write("a.txt", "line1\nline2\nline3\n");
     const result = await tool.execute(

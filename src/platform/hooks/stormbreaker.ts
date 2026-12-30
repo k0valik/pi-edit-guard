@@ -49,7 +49,7 @@ export function buildRetryGuidance(toolName: string, count: number): string {
     "Before retrying `edit`:",
     "1. Re-read the part of the file you are editing so you work from its current content, not memory.",
     "2. Copy oldText verbatim from that read - exact whitespace and indentation.",
-    "3. If oldText appears more than once in the file, use an anchored edit: set anchor to a unique line copied verbatim from immediately above or below the block being replaced.",
+    "3. If oldText appears more than once in the file, add more surrounding context to make it unique, or set replaceAll: true if every occurrence should change.",
     "4. Keep oldText minimal but unique; merge nearby changes into one edit instead of overlapping edits.",
   ].join("\n");
 

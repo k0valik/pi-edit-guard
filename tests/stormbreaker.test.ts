@@ -398,11 +398,12 @@ describe("registerStormBreaker tool_result content preservation", () => {
 });
 
 describe("buildRetryGuidance wording", () => {
-  it("restates the failed tool and failure count for edit, with anchored-edit steps", () => {
+  it("restates the failed tool and failure count for edit, without the removed anchor field", () => {
     const msg = buildRetryGuidance("edit", 3);
     expect(msg).toContain("`edit`");
     expect(msg).toContain("last 3");
-    expect(msg).toContain("anchor");
+    expect(msg).not.toContain("anchor");
+    expect(msg).toContain("replaceAll: true");
     expect(msg).toContain("Re-read");
     expect(msg).not.toContain("Re-think the command");
   });

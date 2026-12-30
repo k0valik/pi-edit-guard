@@ -344,26 +344,25 @@ describe("ambiguous auto-expand placement warning (P6)", () => {
   });
 });
 
-describe("identical-text noop names the anchor field (P7)", () => {
-  // Wild shape (2026-09-14, CHANGELOG.md): the model sent oldText == newText
-  // as a placeholder anchor for a second edit in the same call. The failure
-  // must point at the anchor field instead of just saying "does nothing".
-  it("points at the anchor field without echoing content", () => {
-    const anchorLike =
+describe("identical-text noop stays concise", () => {
+  // The anchor field was removed from the tool surface; the noop reason must
+  // stay short and never suggest a field the model cannot see.
+  it("does not mention the removed anchor field or echo content", () => {
+    const identical =
       "### Fixed\n\n- **Surface silently skipped stale-ctx auto-compactions.**\n".repeat(4);
     const result = resolveBlocks(
       "CHANGELOG.md content here",
-      [{ path: "CHANGELOG.md", oldText: anchorLike, newText: anchorLike }],
+      [{ path: "CHANGELOG.md", oldText: identical, newText: identical }],
       "CHANGELOG.md",
     );
     expect(result.ok).toBe(false);
     const error = firstError(result);
-    expect(error.message).toContain("anchor field");
-    // No long content echo even though the anchor-like text is 200+ chars.
+    expect(error.message).not.toContain("anchor");
+    // No long content echo even though the identical text is 200+ chars.
     expect(error.message).not.toContain("stale-ctx");
     const diag = result.diagnostics[0];
     expect(diag?.status).toBe("noop");
-    expect(diag?.reason).toContain("anchor field");
+    expect(diag?.reason).not.toContain("anchor");
   });
 
   it("keeps the legacy does-nothing/identical wording for existing matchers", () => {

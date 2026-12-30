@@ -33,7 +33,7 @@ const EDIT_ALIASES = EDIT_FIELD_ALIASES;
 
 // ---------------------------------------------------------------------------
 // Schema — native edit descriptions VERBATIM (models are trained on them),
-// plus the optional `anchor` field.
+// plus the optional `replaceAll` field.
 // ---------------------------------------------------------------------------
 
 const replaceEditSchema = Type.Object({
@@ -44,12 +44,6 @@ const replaceEditSchema = Type.Object({
   newText: Type.String({
     description: "Replacement text for this targeted edit.",
   }),
-  anchor: Type.Optional(
-    Type.String({
-      description:
-        "Text copied verbatim from the file next to the target — a heading, comment, or distinctive line. Prefer adding an anchor over growing oldText: the anchor identifies WHICH copy of a repeated pattern to change, so oldText can stay short and exact. Copy it from immediately above or below the lines you are replacing.",
-    }),
-  ),
   replaceAll: Type.Optional(
     Type.Boolean({
       description:

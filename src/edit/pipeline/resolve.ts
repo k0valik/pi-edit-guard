@@ -240,9 +240,7 @@ function doResolvePass(content: string, blocks: ParsedBlock[], path: string): Re
     }
     if (normalizeNewlines(block.oldText) === normalizeNewlines(block.newText)) {
       diag.status = "noop";
-      diag.reason =
-        "oldText and newText are identical; this edit does nothing. " +
-        "If this was meant as a placement anchor, use the anchor field instead of a no-op edit.";
+      diag.reason = "oldText and newText are identical; this edit does nothing.";
       diagnostics.push(diag);
       errors.push({
         ...validationError("edits[" + i + "]: " + diag.reason),

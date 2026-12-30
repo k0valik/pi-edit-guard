@@ -8,8 +8,8 @@
  * protection and path preflight (hooks), and loop-breaking (stormbreaker).
  *
  * Native parity kept where the UI/session depends on it:
- *   - schema descriptions verbatim (models are trained on them) + `anchor`
- *   - `description` / `promptSnippet` / `promptGuidelines` mirror native + anchor
+ *   - schema descriptions verbatim (models are trained on them) + `replaceAll`
+ *   - `description` / `promptSnippet` / `promptGuidelines` mirror native + `replaceAll`
  *   - success text "Successfully replaced N block(s) in path."
  *   - `details = { diff, patch, firstChangedLine }` via pi's own diff helpers
  *   - failures THROW (native convention) — with strictly richer content
@@ -116,7 +116,7 @@ export function registerEditTool(pi: ExtensionAPI, options: EditToolOptions = {}
     name: "edit",
     label: "edit",
     description:
-      'Edit a single file using exact text replacement. "edits" is always an array of edit objects, even for a single edit. Every edits[].oldText must match a unique, non-overlapping region of the original file. If two changes affect the same block or nearby lines, merge them into one edit instead of emitting overlapping edits. Do not include large unchanged regions just to connect distant changes. If the text to replace appears more than once, include an anchor string from nearby unique text to restrict the search to that region.',
+      'Edit a single file using exact text replacement. "edits" is always an array of edit objects, even for a single edit. Every edits[].oldText must match a unique, non-overlapping region of the original file. If two changes affect the same block or nearby lines, merge them into one edit instead of emitting overlapping edits. Do not include large unchanged regions just to connect distant changes.',
     promptSnippet:
       "Make precise file edits with exact text replacement, including multiple disjoint edits in one call",
     promptGuidelines: [
@@ -124,7 +124,6 @@ export function registerEditTool(pi: ExtensionAPI, options: EditToolOptions = {}
       "When changing multiple separate locations in one file, use one edit call with multiple entries in edits[] instead of multiple edit calls",
       "Each edits[].oldText is matched against the original file, not after earlier edits are applied. Do not emit overlapping or nested edits. Merge nearby changes into one edit.",
       "Keep edits[].oldText as small as possible while still being unique in the file. Do not pad with large unchanged regions.",
-      "If edits[].oldText appears in more than one place, add an anchor: text copied verbatim from the file immediately above or below the lines being replaced — a heading, comment, or distinctive line. The anchor identifies which copy to change, so oldText can stay short and exact.",
       "For renames where the same text appears in multiple places, set replaceAll: true to replace every occurrence in the file.",
     ],
     parameters: EDIT_SCHEMA,

@@ -281,7 +281,7 @@ export const config = new ConfigManager<EditGuardConfig>({
       label: "Edit Override",
       type: "boolean",
       description:
-        "Override the built-in edit tool with the Edit Guard pipeline (repair, fuzzy matching, anchor, stale-read, preflight).",
+        "Override the built-in edit tool with the Edit Guard pipeline (repair, fuzzy matching, stale-read, preflight).",
       value: cfg.editOverrideEnabled,
       default: DEFAULTS.editOverrideEnabled,
       valueDescriptions: {
