@@ -38,10 +38,10 @@ All numbers are reproducible with `pnpm replay`, `pnpm replay:live`, and `pnpm s
 
 ## Tools
 
-| Tool   | Description                                                                                                                                                                                                                                                        |
-| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `edit` | Overrides the built-in `edit` tool (extension tools win by name). Argument repair, 14-pass tiered match chain, anchor windows, auto-expand, partial-apply handling, coherence/corruption checks, byte-preserving atomic writes. Killswitch: `editOverrideEnabled`. |
-| `undo` | Reverts the most recent `edit`-tool change on a file. Backed by an append-only JSONL store that survives sessions, bounded by FIFO eviction (`undoMaxBytes`). One snapshot per file - last edit wins. Killswitch: `undoEnabled`.                                   |
+| Tool   | Description                                                                                                                                                                                                                                        |
+| ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `edit` | Overrides the built-in `edit` tool (extension tools win by name). Argument repair, 14-pass tiered match chain, auto-expand, partial-apply handling, coherence/corruption checks, byte-preserving atomic writes. Killswitch: `editOverrideEnabled`. |
+| `undo` | Reverts the most recent `edit`-tool change on a file. Backed by an append-only JSONL store that survives sessions, bounded by FIFO eviction (`undoMaxBytes`). One snapshot per file - last edit wins. Killswitch: `undoEnabled`.                   |
 
 ## Commands
 
@@ -120,7 +120,7 @@ Every fired pass records an `edit.autopatch` telemetry event.
 
 Validation first: empty `oldText` fails as `validation`; `oldText` equal to `newText` after newline normalization fails as `noop`.
 
-1. **Anchor window** - if `anchor` is provided, locate it with the match chain minus heuristic search-only passes. A redundant anchor (matches nowhere but is >= 0.9 similar to `oldText`) is dropped and matching runs against full content. An ambiguous anchor fails immediately. A missing anchor tries near-miss fallback anchors with similarity > 0.7 before failing with a closest-candidate report. When found, the `oldText` search is restricted to the anchor's line span +/- 10 lines. If `oldText` starts with the anchor but does not fit the window, the engine retries against the full file.
+1. **Legacy anchor compatibility (not exposed in the tool schema)** - the model-facing `anchor` field was removed; internal anchor-window handling remains only to replay historical fixtures that already contain one. New model calls cannot set an anchor.
 2. **14-pass literal chain (tiered)** - runs in order, short-circuiting on the first hit: `simple`, `line_trimmed`, `whitespace_normalized`, `indentation_flexible`, `escape_normalized`, `unicode_normalized`, `block_anchor`, `block_anchor_levenshtein`, `fuzzy_boundary` (search-only), `trimmed_boundary`, `context_aware`, `robust_trimmed`, `robust_backslash`, `token_overlap`. Order is tiered: deterministic transforms run before anchored-fuzzy passes, which run before loose legacy scans. Every pass returns text verified with `original.includes(actual)` - matched text is always verbatim file content, never the query.
 3. **Already-applied detection** - when nothing matches but the normalized `newText` is present verbatim, the error reports "already applied" instead of "not found".
 4. **Disproportionate guard** - even a passing match is rejected if the matched span is far larger than the query.
@@ -177,7 +177,7 @@ Pipeline stages, in order:
    - field aliases at any depth: `path` accepts `file_path`/`filePath`/`pathname`/`target_file`/`file`; `oldText` accepts `old_string`/`oldString`/`old_str`/`oldStr`/`from`; `newText` accepts `new_string`/`newString`/`new_str`/`newStr`/`to`
    - deletion inference: an edit with only `oldText` defaults `newText` to `""`
    - nested-path hoisting: when every edit carries the same inner `path` and no root path exists, it is hoisted to the root
-   - flat fold: top-level `oldText`/`newText` (+ optional `anchor`/`replaceAll`, snake_case accepted) are appended as a new `edits` entry
+   - flat fold: top-level `oldText`/`newText` (+ optional `replaceAll`, snake_case accepted) are appended as a new `edits` entry
 3. **Schema-guided repair** - up to three passes over the strict validator's issue sites, rules applied in fixed order: rename aliased fields, drop null/undefined fields, drop empty-object placeholders, parse JSON-stringified arrays then objects, wrap bare strings as single-element arrays.
 4. **Final validation** through TypeBox `Convert`/`Check`, preserving benign native coercions (`"5"` -> 5). Strictly-invalid inputs that Convert would silently corrupt (`null` -> `"null"`) are repaired first or rejected instead.
 

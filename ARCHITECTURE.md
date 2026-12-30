@@ -72,7 +72,7 @@ The undo store deliberately survives sessions (FIFO-evicted instead); stormbreak
 
 ### 2.2 Tool layer (`src/platform/tools/edit.ts`)
 
-Keeps native schema descriptions verbatim (models are trained on them) plus `anchor` and `replaceAll`.
+Keeps native schema descriptions verbatim (models are trained on them) plus `replaceAll`. The legacy `anchor` field is no longer exposed in the schema, description, or prompt guidelines; internal anchor-window handling remains only for replaying historical fixtures.
 `prepareArguments` delegates to `prepareEditArguments`. `execute` preserves AbortSignal-after-await discipline (checks
 `signal.aborted` after each await; no listener-based rejection that would release the file lock early), rejects empty
 `edits[]` with the native message, correlates repair notes via `repairLifecycle.correlate("edit", params,
@@ -210,7 +210,7 @@ Per block in a pass (`doResolvePass`):
 
 1. **Validation** — empty `oldText` fails as validation; `oldText === newText` after newline normalization fails as
    noop.
-2. **Anchor window** — one `findMatch(..., { allowSearchOnly: false })` probe serves both paths. A _redundant_
+2. **Legacy anchor window** — internal/replay compatibility only; the model-facing `anchor` field is not exposed. One `findMatch(..., { allowSearchOnly: false })` probe serves both paths. A _redundant_
    anchor (matches nowhere but similarity to trimmed `oldText` ≥ **0.9**) is dropped entirely (telemetry
    `anchor.redundant_dropped`) and matching falls back to full content. Otherwise: ambiguous anchor fails
    immediately (`anchor.ambiguous` + alternatives); found anchor scopes `oldText` search to the anchor line span

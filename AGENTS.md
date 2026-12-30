@@ -1,6 +1,6 @@
 # Edit Guard
 
-pi extension that overrides the built-in `edit` tool with argument repair, 13-pass fuzzy matching, anchor-scoped search, byte-preserving writes, stale-read protection, path preflight, stormbreaker loop-breaking, telemetry, undo, and write guard. One prompt surface — the model calls `edit` exactly as before.
+pi extension that overrides the built-in `edit` tool with argument repair, fuzzy matching, auto-expand, byte-preserving writes, stale-read protection, path preflight, stormbreaker loop-breaking, telemetry, undo, and write guard. One prompt surface — the model calls `edit` exactly as before.
 
 Shared infrastructure lives in `packages/pi-base/` — use it, don't reimplement it.
 
@@ -41,10 +41,10 @@ After any change: `pnpm typecheck && pnpm lint`.
 
 ### Tools
 
-| Tool   | Description                                                                                                                                                                                                                                                                                                            |
-| ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `edit` | Overrides the built-in `edit` tool. Runs argument repair, 12-pass fuzzy matching, anchor-scoped search, auto-expand, byte-preserving atomic writes, stale-read protection, path preflight, and enriched failures. Registered under the built-in name — extension tools win by name. Killswitch: `editOverrideEnabled`. |
-| `undo` | Reverts the most recent edit made by the `edit` tool on a file. Uses an append-only JSONL undo dump that survives sessions (last record per file wins), bounded by FIFO eviction at `undoMaxBytes`. Gated by `undoEnabled`.                                                                                            |
+| Tool   | Description                                                                                                                                                                                                                                                                              |
+| ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `edit` | Overrides the built-in `edit` tool. Runs argument repair, fuzzy matching, auto-expand, byte-preserving atomic writes, stale-read protection, path preflight, and enriched failures. Registered under the built-in name — extension tools win by name. Killswitch: `editOverrideEnabled`. |
+| `undo` | Reverts the most recent edit made by the `edit` tool on a file. Uses an append-only JSONL undo dump that survives sessions (last record per file wins), bounded by FIFO eviction at `undoMaxBytes`. Gated by `undoEnabled`.                                                              |
 
 ### Commands
 
