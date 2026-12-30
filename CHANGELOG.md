@@ -1,5 +1,44 @@
 # Changelog
 
+## 0.3.0 — 2026-12-30
+
+### Changed
+
+- **Model-facing anchor removed.** The `anchor` field is gone from the edit
+  schema, description, prompt guidelines, no-op hints, stormbreaker guidance,
+  and config descriptions. Legacy anchor windows remain accepted internally so
+  historical session/live fixtures still replay; new model calls cannot set an
+  anchor.
+- **Upstream pi 1.12 edit parity.** Ported the current built-in edit behavior:
+  paths keep a leading `@` and real Unicode spaces, try Unicode-space
+  candidates and `file://`/`~` forms, resolve files by `lstat` inside the
+  mutation queue with upstream access/failure spelling, and expose the latest
+  prompt metadata plus `constrainedSampling` (`json_schema`, `strict: "prefer"`).
+  Edit diff/patch details are now windowed and computed **before** writing, so
+  a diff failure cannot leave an already-written file, and raw splices keep
+  upstream CR-seam and unterminated-last-line line-ending behavior. Linux-first:
+  macOS/Windows-specific path variants are intentionally omitted.
+
+### Fixed
+
+- **Partial-apply output** now renders one compact summary: deduplicated
+  `[PARTIAL APPLY]`/`[WARNINGS]` blocks, missing edits include their existing
+  closest-match diagnostics (`missing — closest match (N% similar) at line L`),
+  applied/failed counts derive from the same diagnostics as the failure list,
+  and applied indices compress to ranges (`edits[0-2], edits[4]`).
+- **Ambiguous alternatives** show the nearest distinct `before:`/`after:`
+  neighbor lines instead of repeating the identical matched text at every
+  occurrence.
+
+### Tooling
+
+- Tests are isolated from the real `~/.pi/agent` directory: vitest pins
+  `PI_CODING_AGENT_DIR` to a fresh temp path for both projects and pi-base
+  blocks vitest config writes/deletes outside temp paths even when an explicit
+  `configDir` is passed. Config deletion/removal tests were removed.
+- Updated `@earendil-works/pi-*` dev dependencies to `1.12.0` and adapted
+  pi-base's settings modal to the newer readonly `Component.render()` return.
+
 ## 0.2.1 — 2026-12-05
 
 ### Fixed
