@@ -48,6 +48,9 @@ function runHook(dir: string, stub: string, touch: boolean): number {
     execFileSync("node", [HOOK], {
       cwd: dir,
       encoding: "utf8",
+      // Expected refusal writes to stderr; capture it instead of leaking
+      // the fixture's intentional abort message into the test log.
+      stdio: "pipe",
       env: {
         ...process.env,
         EDIT_GUARD_LINT_STAGED: stub,
