@@ -82,6 +82,22 @@ function validateEditInput(input: EditInput): void {
   }
 }
 
+// Compact index list: consecutive runs collapse into edits[a-b], single
+// indices stay edits[n]. Keeps multi-edit partial summaries short instead of
+// repeating `edits[N],` for every applied block.
+function formatEditIndexList(indices: number[]): string {
+  const sorted = [...new Set(indices)].sort((a, b) => a - b);
+  const parts: string[] = [];
+  let i = 0;
+  while (i < sorted.length) {
+    let j = i;
+    while (j + 1 < sorted.length && sorted[j + 1] === sorted[j]! + 1) j++;
+    parts.push(j > i ? `edits[${sorted[i]}-${sorted[j]}]` : `edits[${sorted[i]}]`);
+    i = j + 1;
+  }
+  return parts.join(", ");
+}
+
 export interface EditToolOptions {
   /** Stale-read registry for post-write self-refresh (from the hook). */
   registry?: {
@@ -341,7 +357,7 @@ export function registerEditTool(pi: ExtensionAPI, options: EditToolOptions = {}
             partialLines.push("Failures:");
             for (const diag of failedDiagnostics) {
               const reason = formatAmbiguousReason(diag, path);
-              partialLines.push(`  edits[${diag.index}]: ${diag.status} (${reason})`);
+              partialLines.push(`  edits[${diag.index}]: ${reason}`);
               // Surface compact alternatives for ambiguous failures so the
               // model can disambiguate without re-querying.
               if (
@@ -361,9 +377,7 @@ export function registerEditTool(pi: ExtensionAPI, options: EditToolOptions = {}
             // the "Applied N of M" header and read as zero-applied (mined
             // pr-stack-session 2026-08-25). edits[N] vocabulary matches the
             // Failures lines so models see one consistent addressing scheme.
-            partialLines.push(
-              `Applied edit indices: ${partialEditsApplied.map((i) => `edits[${i}]`).join(", ")}`,
-            );
+            partialLines.push(`Applied edit indices: ${formatEditIndexList(partialEditsApplied)}`);
           }
 
           const parts: string[] = [
@@ -405,26 +419,6 @@ export function registerEditTool(pi: ExtensionAPI, options: EditToolOptions = {}
           }
           if (staleWarning) {
             warnings.push(`- ${staleWarning}`);
-          }
-          for (const diag of diagnostics) {
-            if (diag.status === "noop") {
-              const reason = diag.reason ?? "edit did nothing";
-              warnings.push(`- edits[${diag.index}]: noop (${reason})`);
-            }
-          }
-          for (const diag of failedDiagnostics) {
-            const reason = formatAmbiguousReason(diag, path);
-            warnings.push(`- edits[${diag.index}]: ${diag.status} (${reason})`);
-          }
-          if (isPartial) {
-            warnings.push(
-              `[PARTIAL APPLY] Applied ${partialAppliedCount} of ${edits.length} edits in ${path}.`,
-            );
-            if (partialEditsApplied.length > 0) {
-              warnings.push(
-                `Applied edit indices: ${partialEditsApplied.map((i) => `edits[${i}]`).join(", ")}`,
-              );
-            }
           }
           if (warnings.length > 0) {
             parts.push("[WARNINGS]");

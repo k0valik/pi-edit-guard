@@ -109,6 +109,27 @@ describe("partial apply lists applied edit indices", () => {
     expect(text).not.toContain("Applied edits:");
   });
 
+  it("collapses consecutive applied indices into ranges", async () => {
+    const text = await runEdit({
+      baseContent: "a",
+      newContent: "b",
+      bom: "",
+      originalEnding: "\n",
+      coherenceWarnings: [],
+      corruptionWarnings: [],
+      postWriteWarnings: [],
+      passNames: ["simple"],
+      isPartial: true,
+      appliedCount: 6,
+      failedCount: 1,
+      editsApplied: [0, 1, 2, 4, 5, 6],
+      diagnostics: [{ index: 3, status: "missing", oldText: "gone", newText: "back" }],
+      durationMs: 1,
+      encoding: "utf-8",
+    });
+    expect(text).toContain("Applied edit indices: edits[0-2], edits[4-6]");
+  });
+
   it("omits the line when nothing applied", async () => {
     const text = await runEdit({
       baseContent: "a",

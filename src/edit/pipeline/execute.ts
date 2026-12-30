@@ -194,15 +194,29 @@ function buildFocusLines(content: string, applied: AppliedEdit[]): Set<number> {
 // Replaces the bare status repetition ("ambiguous (ambiguous)") with
 // actionable guidance: where the text appears, and how to disambiguate.
 export function formatAmbiguousReason(diag: EditDiagnostic, path: string): string {
+  if (diag.status === "missing") {
+    const closest = diag.alternatives?.[0];
+    if (closest) {
+      const pct = Math.round(closest.similarity * 100);
+      const lines =
+        closest.startLine === closest.endLine
+          ? `line ${closest.startLine}`
+          : `lines ${closest.startLine}-${closest.endLine}`;
+      const snippet = closest.candidate.replace(/\s+/g, " ").trim().slice(0, 160);
+      return `missing — closest match (${pct}% similar) at ${lines}: ${snippet}`;
+    }
+    return "missing — oldText not found";
+  }
   if (diag.status !== "ambiguous" || !diag.alternatives || diag.alternatives.length === 0) {
-    return diag.reason ?? diag.status;
+    const reason = diag.reason ?? diag.status;
+    return reason === diag.status ? diag.status : `${diag.status} — ${reason}`;
   }
   const count = diag.alternatives.length;
   const positions = diag.alternatives.map((a) => a.startLine);
   const posStr = positions.map((n) => `line ${n}`).join(", ");
   return (
-    `text appears ${count} times at ${posStr} in ${path} — ` +
-    "provide more surrounding context, add an anchor, or use replaceAll: true"
+    `ambiguous — text appears ${count} times at ${posStr} in ${path} — ` +
+    "provide more surrounding context or set replaceAll: true"
   );
 }
 
@@ -769,10 +783,16 @@ export async function executeFile(
       );
 
       const totalEdits = blocks.length;
+      // Derive counts from the same diagnostics the message lists, so the
+      // header, failure lines, and applied-index list can never contradict
+      // each other (a replaceAll edit can apply one span and fail another, but
+      // it is still ONE edits[N] entry).
       const appliedEditCount = new Set(
-        result.applied.map((a) => `${a.edit.path}\0${a.edit.oldText}\0${a.edit.newText}`),
+        diagnostics.filter((d) => d.status === "applied").map((d) => d.index),
       ).size;
-      const failedCount = allFailures.length;
+      const failedCount = new Set(
+        diagnostics.filter((d) => d.status !== "applied").map((d) => d.index),
+      ).size;
 
       let message = `Applied ${appliedEditCount} of ${totalEdits} edits in ${path}.`;
       if (failedCount > 0) {

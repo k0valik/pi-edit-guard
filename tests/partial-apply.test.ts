@@ -223,6 +223,42 @@ describe("partial edit application", () => {
       expect(text).toContain("replaceAll: true");
     });
 
+    it("keeps header count and failure list consistent when a replaceAll span overlaps", async () => {
+      const file = write("partial-replaceall-overlap.txt", "fooX\nfoo\nbar\n");
+      const result = await executeFile(file, [
+        { oldText: "fooX", newText: "Y" },
+        { oldText: "foo", newText: "FOO", replaceAll: true },
+      ]);
+
+      expect(result.isError).toBe(false);
+      const details = result.details as any;
+      expect(details.isPartial).toBe(true);
+      const text = result.content.map((c) => c.text || "").join("\n");
+      const applied = (details.diagnostics as Array<{ index: number; status: string }>).filter(
+        (d) => d.status === "applied",
+      ).length;
+      // The header must never claim more applied edits than the applied indices
+      // / failure diagnostics allow, e.g. "Applied 2 of 2 edits" + an overlap.
+      expect(text).toContain(`Applied ${applied} of 2 edits`);
+      expect(applied).toBe(1);
+      expect(details.appliedCount).toBe(applied);
+      expect(details.failedCount).toBe(2 - applied);
+    });
+
+    it("surfaces a closest match for partial-apply missing failures", async () => {
+      const file = write("partial-missing.txt", "alpha\nconst counter = 41;\nomega\n");
+      const result = await executeFile(file, [
+        { oldText: "alpha", newText: "ALPHA" },
+        { oldText: "const counter = 42;", newText: "const counter = 43;" },
+      ]);
+
+      expect(result.isError).toBe(false);
+      const text = result.content.map((c) => c.text || "").join("\n");
+      expect(text).toContain("edits[1]: missing — closest match");
+      expect(text).toContain("const counter = 41;");
+      expect(text).not.toContain("missing (missing)");
+    });
+
     it("produces the 'Applied X of Y edits' message format", async () => {
       const file = write("message.txt", "line1\nline2\nline3\n");
       const result = await executeFile(file, [

@@ -340,6 +340,38 @@ describe("edit override — native contract parity", () => {
     expect(readFileSync(file, "utf8")).toBe("qux bar qux baz qux\nLINE2\n");
   });
 
+  it("partial apply output is compact and never duplicates failures", async () => {
+    const file = write("partial-compact.txt", "line1\nline2\nline3\n");
+    const result = await tool.execute(
+      "call-partial-compact",
+      {
+        path: file,
+        edits: [
+          { oldText: "line1", newText: "LINE1" },
+          { oldText: "line2", newText: "LINE2" },
+          { oldText: "missing", newText: "MISSING" },
+          { oldText: "line3", newText: "LINE3" },
+        ],
+      },
+      undefined,
+      undefined,
+      ctx(),
+    );
+
+    const text = result.content[0]?.text ?? "";
+    // One header, one failures section, one compact applied-index range.
+    expect(text.match(/\[PARTIAL APPLY\]/g)).toHaveLength(1);
+    expect(text.match(/Applied edit indices:/g)).toHaveLength(1);
+    expect(text).toContain("Applied 3 of 4 edits");
+    expect(text).toContain("Applied edit indices: edits[0-1], edits[3]");
+    // Missing failure carries the closest-match candidate, never `missing (missing)`.
+    expect(text).not.toContain("missing (missing)");
+    expect(text).toContain("edits[2]: missing — closest match");
+    // Failure lines are not echoed again as warnings.
+    expect(text).not.toContain("[WARNINGS]");
+    expect(text.match(/edits\[2\]:/g)).toHaveLength(1);
+  });
+
   it("partial apply reports actionable ambiguous guidance", async () => {
     const file = write("partial-ambiguous.txt", "a\na\na\nb\n");
     const result = await tool.execute(
