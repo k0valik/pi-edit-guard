@@ -72,10 +72,10 @@
     "@types/node": "^26.6.6",
     "jiti": "^2.7.0",
     "lint-staged": "^17.0.8",
-    "oxfmt": "^0.79.0",
+    "oxfmt": "^0.85.0",
     "oxlint": "^1.70.0",
     "simple-git-hooks": "^2.14.0",
-    "typebox": "1.4.7",
+    "typebox": "1.4.13",
     "vitest": "^5.1.0"
   },
   "peerDependencies": {
