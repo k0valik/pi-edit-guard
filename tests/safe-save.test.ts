@@ -27,6 +27,60 @@ const baseOpts = {
 };
 
 describe("safe-save filesystem contract", () => {
+  it("computes diff before writing: a beforeWrite error leaves the file untouched", async () => {
+    const files: Record<string, Buffer> = { "/tmp/diff-before.txt": Buffer.from("hello\n") };
+    const writeFile = vi.fn();
+    const rename = vi.fn();
+
+    await expect(
+      executeFile("/tmp/diff-before.txt", [{ oldText: "hello", newText: "bye" }], {
+        ...baseOpts,
+        readFile: (p) => files[p]!,
+        writeFile,
+        rename,
+        stat: () => regularStat(),
+        beforeWrite: () => {
+          throw new Error("diff failed");
+        },
+      }),
+    ).rejects.toThrow("diff failed");
+
+    expect(writeFile).not.toHaveBeenCalled();
+    expect(rename).not.toHaveBeenCalled();
+    expect(String(files["/tmp/diff-before.txt"])).toBe("hello\n");
+  });
+
+  it("computes diff before writing on the partial-apply path too", async () => {
+    const files: Record<string, Buffer> = {
+      "/tmp/diff-before-partial.txt": Buffer.from("hello\n"),
+    };
+    const writeFile = vi.fn();
+    const rename = vi.fn();
+
+    await expect(
+      executeFile(
+        "/tmp/diff-before-partial.txt",
+        [
+          { oldText: "hello", newText: "bye" },
+          { oldText: "missing", newText: "MISSING" },
+        ],
+        {
+          ...baseOpts,
+          readFile: (p) => files[p]!,
+          writeFile,
+          rename,
+          stat: () => regularStat(),
+          beforeWrite: () => {
+            throw new Error("diff failed");
+          },
+        },
+      ),
+    ).rejects.toThrow("diff failed");
+
+    expect(writeFile).not.toHaveBeenCalled();
+    expect(rename).not.toHaveBeenCalled();
+    expect(String(files["/tmp/diff-before-partial.txt"])).toBe("hello\n");
+  });
   it("rejects non-regular files before reading", async () => {
     const readFile = vi.fn(() => Buffer.from("x\n"));
     const result = await executeFile("/tmp/fifo", [{ oldText: "x", newText: "y" }], {

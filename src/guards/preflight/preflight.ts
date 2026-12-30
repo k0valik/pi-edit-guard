@@ -8,10 +8,11 @@
  * the hook (platform/hooks/preflight.ts) mutates event.input in place.
  */
 
-import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
+import { dirname, isAbsolute, relative, sep } from "node:path";
 import { mkdirSync } from "node:fs";
-import { getPathArg, normalizePathValue, pathExists, PATH_TOOLS } from "./paths.js";
+import { getPathArg, normalizePathValue, PATH_TOOLS } from "./paths.js";
 import { nearMatches } from "./suggest.js";
+import { findLocalEntrySync, readCandidates, resolveToCwd } from "../../shared/paths.js";
 
 export type PathRepair =
   | { kind: "renamed"; aliasKey: string; value: string }
@@ -53,10 +54,10 @@ export function preflight(args: {
   if (!arg) return { kind: "pass" };
 
   const normalized = normalizePathValue(arg.value);
-  const resolved = resolve(cwd, normalized);
   const meta = PATH_TOOLS[toolName];
 
   if (meta.isWrite) {
+    const resolved = resolveToCwd(normalized, cwd);
     try {
       mkdirSync(dirname(resolved), { recursive: true });
     } catch {
@@ -76,7 +77,12 @@ export function preflight(args: {
     return repair ?? { kind: "pass" };
   }
 
-  if (!pathExists(resolved)) {
+  // Resolve the same way the file tools do: `~`, `file://`, and the
+  // candidate spellings for Unicode spaces (and preserve leading `@`).
+  const candidates = readCandidates(normalized, cwd);
+  const lookup = findLocalEntrySync(candidates);
+  const resolved = lookup.candidate.absolutePath;
+  if (lookup.missing) {
     const suggestions = nearMatches(normalized, cwd);
     const tail = suggestions.length
       ? ` Did you mean: ${suggestions.join(", ")}?`

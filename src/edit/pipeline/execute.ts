@@ -61,6 +61,7 @@ import { resolveToCwd } from "../../shared/paths.js";
 import { RENAME_RETRY_DELAYS_MS, isTransientLockError } from "../../shared/atomic-write.js";
 import { stripBom, detectLineEnding, normalizeNewlines } from "../text.js";
 import { getConfig } from "../../config/settings.js";
+import type { TextReplacement } from "../../shared/edit-diff.js";
 import type { AppliedEdit, EditDiagnostic, FailedEdit, NearMissAlternative } from "../model.js";
 
 // Helper: warnings for edits the chain placed SEMANTICALLY (token overlap).
@@ -297,6 +298,32 @@ export interface ExecuteFileOptions {
   mutationQueue?: <T>(filePath: string, fn: () => Promise<T>) => Promise<T>;
   /** When true, run the post-edit coherence checker. Defaults to the global config value. */
   coherenceCheckEnabled?: boolean;
+  /** Called before persisting a changed file; throwing aborts the write (diff-before-write parity). */
+  beforeWrite?: (info: {
+    path: string;
+    baseContent: string;
+    newContent: string;
+    /** Effective normalized replacements when a windowed diff can be built safely. */
+    replacements?: TextReplacement[];
+  }) => void;
+}
+
+/**
+ * Map applied edits onto sorted disjoint replacements of the normalized base
+ * content, mirroring spliceOntoRaw's trailing-newline hygiene. Only valid when
+ * all applied spans live in the base coordinate space (no Pass 2 incremental
+ * edits); callers pass undefined for Pass 2 results.
+ */
+function buildWindowedReplacements(baseContent: string, applied: AppliedEdit[]): TextReplacement[] {
+  return [...applied]
+    .sort((a, b) => a.start - b.start)
+    .map((a) => {
+      let newText = normalizeNewlines(a.edit.newText);
+      if (newText.endsWith("\n") && baseContent[a.end] === "\n") {
+        newText = newText.slice(0, -1);
+      }
+      return { matchIndex: a.start, matchLength: a.end - a.start, newText };
+    });
 }
 
 export interface ExecuteFileResult {
@@ -865,6 +892,15 @@ export async function executeFile(
       const semanticWarnings = buildSemanticWarnings(result.applied, normContent);
       const confusableWarnings = buildConfusableWarnings(result.applied, normContent);
       const placementWarnings = buildAutoExpandWarnings(diagnostics);
+      opts.beforeWrite?.({
+        path,
+        baseContent: normContent,
+        newContent: normalizeNewlines(newContentRaw),
+        replacements:
+          pass2Result.applied.length === 0
+            ? buildWindowedReplacements(normContent, pass1Result.applied)
+            : undefined,
+      });
 
       const postWriteWarnings: string[] = [];
       try {
@@ -1025,6 +1061,15 @@ export async function executeFile(
     const semanticWarnings = buildSemanticWarnings(result.applied, normContent);
     const confusableWarnings = buildConfusableWarnings(result.applied, normContent);
     const placementWarnings = buildAutoExpandWarnings(outcome.diagnostics ?? []);
+    opts.beforeWrite?.({
+      path,
+      baseContent: normContent,
+      newContent: normalizeNewlines(newContentRaw),
+      replacements:
+        pass2Result.applied.length === 0
+          ? buildWindowedReplacements(normContent, pass1Result.applied)
+          : undefined,
+    });
 
     // 6. Persist: safe-save (sibling temp + rename) for ordinary files,
     // in-place overwrite for hardlinked files (see persistEditedFile).

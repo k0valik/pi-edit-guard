@@ -63,6 +63,16 @@ describe("spliceOntoRaw with lone-CR content", () => {
     const result = spliceOntoRaw(raw, [{ normStart: 5, normEnd: 9, newStr: "TAIL" }]);
     expect(result).toBe("head\rTAIL");
   });
+
+  it("does not merge a seam CR with a leading LF from newStr (upstream 1.12)", () => {
+    // raw "x\ry\n" normalizes to "x\ny\n"; replacing "y" with "\nZ"
+    // must keep the lone CR as its own break plus the inserted LF, so the
+    // normalized result is "x\n\nZ\n" (without the guard: "x\nZ\n").
+    const raw = "x\ry\n";
+    const result = spliceOntoRaw(raw, [{ normStart: 2, normEnd: 3, newStr: "\nZ" }]);
+    expect(result).toBe("x\r\n\nZ\n");
+    expect(normalizeNewlines(result)).toBe("x\n\nZ\n");
+  });
 });
 
 describe("findAllSpans empty-needle guard", () => {

@@ -15,6 +15,7 @@ import { describe, it, expect, vi, beforeAll, afterAll } from "vitest";
 import { mkdtempSync, writeFileSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { applyPatch } from "diff";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { createPiMock, makeCtx, type PiMock } from "../packages/pi-base/src/pi-mock.js";
@@ -75,12 +76,93 @@ function write(name: string, content: string): string {
 describe("edit override — native contract parity", () => {
   it("registers a tool named edit with the native prompt metadata", () => {
     expect(pi.tools).toHaveLength(1);
-    const registered = pi.tools[0] as { name: string; description: string };
+    const registered = pi.tools[0] as {
+      name: string;
+      description: string;
+      promptGuidelines?: string[];
+      constrainedSampling?: unknown;
+    };
     expect(registered.name).toBe("edit");
     expect(registered.description).toContain("Edit a single file using exact text replacement");
     expect(registered.description).toContain(
       '"edits" is always an array of edit objects, even for a single edit',
     );
+    // Upstream 1.12 prompt metadata + our replaceAll enhancement.
+    expect(registered.promptGuidelines).toContain(
+      "Use edit for targeted changes. Batch changes to one file in a single call.",
+    );
+    expect((registered.promptGuidelines ?? []).join("\n")).toContain("replaceAll: true");
+    expect(registered.constrainedSampling).toEqual({
+      type: "json_schema",
+      strict: "prefer",
+    });
+  });
+
+  it("preserves a leading @ in paths instead of stripping it (upstream 1.12)", async () => {
+    const file = write("@leading.txt", "hello\n");
+    const result = await tool.execute(
+      "call-at-prefix",
+      { path: "@leading.txt", edits: [{ oldText: "hello", newText: "HELLO" }] },
+      undefined,
+      undefined,
+      ctx(),
+    );
+
+    expect(result.content[0]?.text?.split("\n")[0]).toBe(
+      `Successfully replaced 1 block(s) in @leading.txt.`,
+    );
+    expect(readFileSync(file, "utf8")).toBe("HELLO\n");
+  });
+
+  it("keeps a real Unicode-space filename as written (upstream 1.12)", async () => {
+    const name = "space\u3000name.txt";
+    const file = write(name, "hello\n");
+    const result = await tool.execute(
+      "call-unicode-exact",
+      { path: name, edits: [{ oldText: "hello", newText: "HELLO" }] },
+      undefined,
+      undefined,
+      ctx(),
+    );
+
+    expect(result.content[0]?.text?.split("\n")[0]).toBe(
+      `Successfully replaced 1 block(s) in ${name}.`,
+    );
+    expect(readFileSync(file, "utf8")).toBe("HELLO\n");
+  });
+
+  it("falls back to the plain-space spelling when the model typed a Unicode space", async () => {
+    const plainName = "plain name.txt";
+    const file = write(plainName, "hello\n");
+    const result = await tool.execute(
+      "call-unicode-fallback",
+      { path: "plain\u3000name.txt", edits: [{ oldText: "hello", newText: "HELLO" }] },
+      undefined,
+      undefined,
+      ctx(),
+    );
+
+    expect(result.content[0]?.text?.split("\n")[0]).toBe(
+      `Successfully replaced 1 block(s) in ${plainName}.`,
+    );
+    expect(readFileSync(file, "utf8")).toBe("HELLO\n");
+  });
+
+  it("edits file:// URL paths and reports the URL spelling", async () => {
+    const file = write("url target.txt", "hello\n");
+    const url = pathToFileURL(file).href;
+    const result = await tool.execute(
+      "call-file-url",
+      { path: url, edits: [{ oldText: "hello", newText: "HELLO" }] },
+      undefined,
+      undefined,
+      ctx(),
+    );
+
+    expect(result.content[0]?.text?.split("\n")[0]).toBe(
+      `Successfully replaced 1 block(s) in ${url}.`,
+    );
+    expect(readFileSync(file, "utf8")).toBe("HELLO\n");
   });
 
   it("does not expose the removed anchor field in schema, description, or guidelines", () => {

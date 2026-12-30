@@ -2,6 +2,7 @@ import { describe, it, expect, afterAll } from "vitest";
 import { mkdtempSync, writeFileSync, existsSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { pathToFileURL } from "node:url";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { createPiMock, makeCtx } from "../packages/pi-base/src/pi-mock.js";
 import { registerPreflight } from "../src/platform/hooks/preflight.js";
@@ -98,6 +99,28 @@ describe("preflight", () => {
     if (outcome.kind === "block") {
       expect(outcome.reason).toContain("does not exist");
     }
+  });
+
+  it("accepts file:// URLs and ~ via the shared path resolver", () => {
+    const file = join(dir, "preflight-url.txt");
+    writeFileSync(file, "x");
+    const outcome = preflight({
+      toolName: "read",
+      input: { path: pathToFileURL(file).href },
+      cwd: dir,
+    });
+    expect(outcome.kind).toBe("pass");
+  });
+
+  it("accepts Unicode-space candidate paths", () => {
+    const file = join(dir, "unicode-space\u3000file.txt");
+    writeFileSync(file, "x");
+    const outcome = preflight({
+      toolName: "read",
+      input: { path: "unicode-space\u3000file.txt" },
+      cwd: dir,
+    });
+    expect(outcome.kind).toBe("pass");
   });
 
   it("passes for write tools (target need not exist) inside cwd", () => {

@@ -1,5 +1,3 @@
-import { existsSync } from "node:fs";
-
 export interface PathToolMeta {
   /** The path arg is optional (e.g. grep/find/ls default to cwd). */
   optional: boolean;
@@ -42,8 +40,4 @@ export function normalizePathValue(raw: string): string {
     }
   }
   return trimmed;
-}
-
-export function pathExists(resolved: string): boolean {
-  return existsSync(resolved);
 }

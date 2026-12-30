@@ -140,6 +140,12 @@ describe("spliceOntoRaw", () => {
     const result = spliceOntoRaw(raw, [{ normStart: 6, normEnd: 10, newStr: "B1\r\nB2" }]);
     expect(result).toBe("alpha\r\nB1\r\nB2\r\ngamma\r\n");
   });
+
+  it("uses the previous line's CRLF ending for an unterminated last line (upstream parity)", () => {
+    const raw = "alpha\r\nbeta";
+    const result = spliceOntoRaw(raw, [{ normStart: 6, normEnd: 10, newStr: "B1\nB2" }]);
+    expect(result).toBe("alpha\r\nB1\r\nB2");
+  });
 });
 
 describe("buildLineOffsets", () => {

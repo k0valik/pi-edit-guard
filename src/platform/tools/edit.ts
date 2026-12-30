@@ -24,6 +24,8 @@
  * renderer is inherited per slot.
  */
 
+import { realpathSync } from "node:fs";
+import { resolve as resolvePath } from "node:path";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import {
   generateDiffString,
@@ -37,7 +39,15 @@ import {
   formatAlternatives,
   formatAmbiguousReason,
 } from "../../edit/pipeline/execute.js";
-import { resolveToCwd } from "../../shared/paths.js";
+import {
+  accessErrorText,
+  findExisting,
+  localEntry,
+  readCandidates,
+  resolveToCwd,
+  type PathCandidate,
+} from "../../shared/paths.js";
+import { generateEditDiff } from "../../shared/edit-diff.js";
 import { saveUndo } from "../../history/store.js";
 import {
   EDIT_SCHEMA,
@@ -82,6 +92,36 @@ function validateEditInput(input: EditInput): void {
   }
 }
 
+/**
+ * Serialize the mutation across every spelling the path may name, like
+ * upstream's withFileMutationQueues. Pi exports only the singular queue; we
+ * dedupe by realpath and acquire in sorted order so nested singular locks
+ * cannot self-deadlock on aliases and always match the queue key native
+ * write/edit use.
+ */
+async function withCandidateMutationQueues<T>(
+  candidates: readonly PathCandidate[],
+  fn: () => Promise<T>,
+): Promise<T> {
+  const keys = new Set<string>();
+  for (const candidate of candidates) {
+    const absolute = resolvePath(candidate.absolutePath);
+    let key = absolute;
+    try {
+      key = realpathSync(absolute);
+    } catch {
+      // Not created yet or not accessible: the lexical key is what pi's queue uses.
+    }
+    keys.add(key);
+  }
+  const ordered = [...keys].sort();
+  const acquire = (index: number): Promise<T> =>
+    index >= ordered.length
+      ? fn()
+      : withFileMutationQueue(ordered[index]!, () => acquire(index + 1));
+  return acquire(0);
+}
+
 // Compact index list: consecutive runs collapse into edits[a-b], single
 // indices stay edits[n]. Keeps multi-edit partial summaries short instead of
 // repeating `edits[N],` for every applied block.
@@ -120,13 +160,12 @@ export function registerEditTool(pi: ExtensionAPI, options: EditToolOptions = {}
     promptSnippet:
       "Make precise file edits with exact text replacement, including multiple disjoint edits in one call",
     promptGuidelines: [
-      "Use edit for precise changes (edits[].oldText must match exactly)",
-      "When changing multiple separate locations in one file, use one edit call with multiple entries in edits[] instead of multiple edit calls",
-      "Each edits[].oldText is matched against the original file, not after earlier edits are applied. Do not emit overlapping or nested edits. Merge nearby changes into one edit.",
-      "Keep edits[].oldText as small as possible while still being unique in the file. Do not pad with large unchanged regions.",
+      "Use edit for targeted changes. Batch changes to one file in a single call.",
+      "Each edits[].oldText must exactly and uniquely match the original file. Keep matches short and non-overlapping; merge nearby changes without including large unchanged regions.",
       "For renames where the same text appears in multiple places, set replaceAll: true to replace every occurrence in the file.",
     ],
     parameters: EDIT_SCHEMA,
+    constrainedSampling: { type: "json_schema", strict: "prefer" },
     // Native parity: the built-in edit renders its own framing ("self").
     // withBuiltInRenderers backfills renderCall/renderResult but NOT the
     // shell, so omitting this silently downgrades TUI framing to "default".
@@ -155,13 +194,11 @@ export function registerEditTool(pi: ExtensionAPI, options: EditToolOptions = {}
       const feedback = repairLifecycle.correlate("edit", params, toolCallId);
 
       const { path, edits } = params;
-      const resolvedPath = resolveToCwd(path, ctx.cwd);
-
-      const advisory = await getOutsideCwdAdvisory(ctx, {
-        toolName: "edit",
-        absolutePath: resolvedPath,
-      });
-
+      const candidates = readCandidates(path, ctx.cwd);
+      let resolvedPath = candidates[0]?.absolutePath ?? resolveToCwd(path, ctx.cwd);
+      let shown = path;
+      let advisory: string | undefined;
+      let preWriteDiff: { diff: string; patch: string; firstChangedLine?: number } | undefined;
       // Start envelope tracking. One envelope per edit CALL (not per edits[]
       // item) — the index field is reserved for future per-item tracking and
       // is currently a constant 0. The token keys this call's context, so an
@@ -187,8 +224,27 @@ export function registerEditTool(pi: ExtensionAPI, options: EditToolOptions = {}
         | undefined;
 
       try {
-        return await withFileMutationQueue(resolvedPath, async () => {
+        return await withCandidateMutationQueues(candidates, async () => {
           throwIfAborted();
+
+          // Resolve alternate spellings (Unicode-space fallbacks on Linux)
+          // inside the mutation queue so a concurrent write cannot swap the
+          // file between lookup and execution. Only ENOENT moves on to the
+          // next spelling; other lstat failures fail on that spelling.
+          const lookup = await findExisting(candidates, localEntry, signal);
+          throwIfAborted();
+          if (lookup.kind === "failed") {
+            throw new Error(
+              `Could not edit file: ${lookup.candidate.spelling}. ${accessErrorText(lookup.error)}.`,
+            );
+          }
+          shown = lookup.candidate.spelling;
+          resolvedPath = lookup.candidate.absolutePath;
+
+          advisory = await getOutsideCwdAdvisory(ctx, {
+            toolName: "edit",
+            absolutePath: resolvedPath,
+          });
 
           // Sample staleness BEFORE execution: a successful write refreshes
           // the registry (self-heal), so asking afterwards would miss real
@@ -208,13 +264,27 @@ export function registerEditTool(pi: ExtensionAPI, options: EditToolOptions = {}
             ctx.cwd,
           );
 
-          const result = await executeFile(path, edits, {
+          const result = await executeFile(shown, edits, {
             cwd: ctx.cwd,
             // Arrow wrapper (not a bare method reference): the registry
             // method needs its receiver, and executeFile invokes the
             // callback unbound — a bare reference silently never refreshed.
             selfRefresh: (p: string) => options.registry?.selfRefresh(p, ctx.cwd),
             coherenceCheckEnabled: getConfig().coherenceCheckEnabled,
+            // Native parity (1.5.2 #8544): build diff/patch BEFORE writing,
+            // so a diff failure can never leave the file already changed.
+            beforeWrite: ({ path: displayPath, baseContent, newContent, replacements }) => {
+              if (replacements) {
+                preWriteDiff = generateEditDiff(displayPath, baseContent, newContent, replacements);
+                return;
+              }
+              const computed = generateDiffString(baseContent, newContent);
+              preWriteDiff = {
+                diff: computed.diff,
+                patch: generateUnifiedPatch(displayPath, baseContent, newContent),
+                firstChangedLine: computed.firstChangedLine,
+              };
+            },
           });
 
           // Capture envelope data for both success and error paths
@@ -325,15 +395,22 @@ export function registerEditTool(pi: ExtensionAPI, options: EditToolOptions = {}
 
             if (!undo.persisted) {
               throw new Error(
-                `[E_UNDO_UNAVAILABLE] Cannot persist undo history for ${path}. The edit was applied, but undo is unavailable. Retry, or disable undo if the store cannot be recovered.`,
+                `[E_UNDO_UNAVAILABLE] Cannot persist undo history for ${shown}. The edit was applied, but undo is unavailable. Retry, or disable undo if the store cannot be recovered.`,
               );
             }
           }
 
           throwIfAborted();
 
-          const diffResult = generateDiffString(baseContent, newContent);
-          const patch = generateUnifiedPatch(path, baseContent, newContent);
+          const fallbackDiff = preWriteDiff
+            ? undefined
+            : {
+                ...generateDiffString(baseContent, newContent),
+                patch: generateUnifiedPatch(shown, baseContent, newContent),
+              };
+          const diffData = preWriteDiff ?? fallbackDiff!;
+          const diffResult = { diff: diffData.diff, firstChangedLine: diffData.firstChangedLine };
+          const patch = diffData.patch;
 
           // Coherence warnings are computed inside the executor (the final
           // pipeline step). Surfaced in result text, details.guard, and the
@@ -349,13 +426,13 @@ export function registerEditTool(pi: ExtensionAPI, options: EditToolOptions = {}
             (detailsAny?.diagnostics as EditDiagnostic[] | undefined) ?? [];
 
           const partialLines: string[] = [
-            `[PARTIAL APPLY] Applied ${partialAppliedCount} of ${edits.length} edits in ${path}.`,
+            `[PARTIAL APPLY] Applied ${partialAppliedCount} of ${edits.length} edits in ${shown}.`,
           ];
           const failedDiagnostics = partialDiagnostics.filter((d) => d.status !== "applied");
           if (failedDiagnostics.length > 0) {
             partialLines.push("Failures:");
             for (const diag of failedDiagnostics) {
-              const reason = formatAmbiguousReason(diag, path);
+              const reason = formatAmbiguousReason(diag, shown);
               partialLines.push(`  edits[${diag.index}]: ${reason}`);
               // Surface compact alternatives for ambiguous failures so the
               // model can disambiguate without re-querying.
@@ -382,7 +459,7 @@ export function registerEditTool(pi: ExtensionAPI, options: EditToolOptions = {}
           const parts: string[] = [
             isPartial
               ? partialLines.join("\n")
-              : `Successfully replaced ${edits.length} block(s) in ${path}.`,
+              : `Successfully replaced ${edits.length} block(s) in ${shown}.`,
           ];
           const noteBlock = formatRepairNotes(feedback?.notes ?? []);
           if (noteBlock) {
@@ -424,7 +501,7 @@ export function registerEditTool(pi: ExtensionAPI, options: EditToolOptions = {}
             parts.push(...warnings);
             if (getConfig().warningsEnabled) {
               try {
-                ctx.ui.notify(`Edit warnings for ${path}:\n${warnings.join("\n")}`, "warning");
+                ctx.ui.notify(`Edit warnings for ${shown}:\n${warnings.join("\n")}`, "warning");
               } catch {
                 // notify is best-effort; never break tool execution from UI surfacing
               }

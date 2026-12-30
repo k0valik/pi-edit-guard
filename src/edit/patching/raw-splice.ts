@@ -74,9 +74,10 @@ export function buildNormToRawMap(raw: string, norm: string): Int32Array {
  *    Blank-line intent still lands — `BBB\n\n` becomes `BBB\n` plus the
  *    file's break, i.e. exactly one blank line;
  *  - bare `\n` inside newStr conform to the replaced span's line ending when
- *    the span (or the break right after it) carries `\r` and newStr carries
- *    none. An EOL-aware newStr that already holds `\r` is left verbatim, so
- *    deliberate conversions survive.
+ *    that line ending is CRLF or CR and newStr carries no `\r`. An EOL-aware
+ *    newStr that already holds `\r` is left verbatim, so deliberate
+ *    conversions survive. Line-ending lookup matches upstream: a line's own
+ *    LF/CRLF, or the previous line's ending for an unterminated last line.
  */
 export function spliceOntoRaw(rawContent: string, splices: RawSplice[]): string {
   if (splices.length === 0) return rawContent;
@@ -84,11 +85,20 @@ export function spliceOntoRaw(rawContent: string, splices: RawSplice[]): string 
   const map = buildNormToRawMap(rawContent, norm);
   let out = "";
   let rawCursor = 0;
+  let endsWithCr = false;
+  // A CR before a seam and an LF after it would merge into one CRLF line
+  // break. Adding an LF turns the CR into a CRLF of its own, so the written
+  // file keeps the line breaks the normalized diff shows (upstream 1.12).
+  const append = (part: string): void => {
+    if (part.length === 0) return;
+    if (endsWithCr && part[0] === "\n") out += "\n";
+    out += part;
+    endsWithCr = part[part.length - 1] === "\r";
+  };
   for (const s of splices) {
     const rawStart = map[s.normStart] ?? 0;
     const rawEnd = map[s.normEnd] ?? rawContent.length;
-    if (rawStart > rawCursor) out += rawContent.substring(rawCursor, rawStart);
-    const rawSpan = rawContent.substring(rawStart, rawEnd);
+    if (rawStart > rawCursor) append(rawContent.substring(rawCursor, rawStart));
     let newStr = s.newStr;
     // Drop one trailing line break when the span is already followed by one:
     // the oldText lacked it, so it duplicates the file's own separator
@@ -98,26 +108,31 @@ export function spliceOntoRaw(rawContent: string, splices: RawSplice[]): string 
     if (trailingUnit !== "" && norm[s.normEnd] === "\n") {
       newStr = newStr.slice(0, -trailingUnit.length);
     }
-    newStr = conformLineEndings(newStr, rawSpan + rawContent.slice(rawEnd, rawEnd + 2));
-    out += newStr;
+    newStr = conformLineEndings(newStr, getLineEndingAt(rawContent, rawStart));
+    append(newStr);
     rawCursor = rawEnd;
   }
-  if (rawCursor < rawContent.length) out += rawContent.substring(rawCursor);
+  if (rawCursor < rawContent.length) append(rawContent.substring(rawCursor));
   return out;
 }
 
 /**
- * Conform bare LF line breaks in `newStr` to the line-ending style around
- * the replaced span (the span itself, else the break right after it — a
- * single-line span like `beta` carries no break of its own). No-op when
- * newStr is EOL-aware (holds `\r`), holds no line breaks, or the context
- * is LF-only.
+ * Line ending of the line containing `offset`: its own LF or CRLF, or that of
+ * the line before for an unterminated last line. A lone CR only counts in
+ * files without any LF (classic Mac line endings); elsewhere it is more likely
+ * a control character inside a line (upstream parity).
  */
-export function conformLineEndings(newStr: string, rawContext: string): string {
-  if (!newStr.includes("\n") || newStr.includes("\r")) return newStr;
-  if (rawContext.includes("\r\n")) return newStr.replace(/\n/g, "\r\n");
-  if (rawContext.includes("\r")) return newStr.replace(/\n/g, "\r");
-  return newStr;
+function getLineEndingAt(content: string, offset: number): "\r\n" | "\n" | "\r" {
+  let lineFeed = content.indexOf("\n", offset);
+  if (lineFeed === -1) lineFeed = content.lastIndexOf("\n", offset);
+  if (lineFeed === -1) return content.includes("\r") ? "\r" : "\n";
+  return content[lineFeed - 1] === "\r" ? "\r\n" : "\n";
+}
+
+/** Conform bare LF breaks in `newStr` to `ending`; EOL-aware newStr is left verbatim. */
+export function conformLineEndings(newStr: string, ending: "\r\n" | "\n" | "\r"): string {
+  if (!newStr.includes("\n") || newStr.includes("\r") || ending === "\n") return newStr;
+  return newStr.replace(/\n/g, ending);
 }
 
 /** Build line offset table: offsets[i] = character offset of line i+1 (1-based).
