@@ -88,6 +88,66 @@ describe("stale-read hook blocks benchmark-shaped drift", () => {
     expect(readFileSync(file, "utf-8")).toBe("aaa\nbbb-external\nccc\n");
   });
 
+  it("blocks the 0.1.8 formatter-drift token-only edit on first contact", async () => {
+    // pi-edit-benchmark 2026-10-13 failed trace (deepseek/qwen/mimo): the
+    // model searched only the token `opts.port ?? 8080` after the formatter
+    // reindented the whole file. A token query cannot prove the drift is
+    // whitespace-only (same shape as stale-line), so the hook must block;
+    // the model then re-reads and re-applies onto the current bytes.
+    const pi = createPiMock();
+    registerStaleReadObserver(pi as unknown as ExtensionAPI);
+    const file = join(dir, "formatter-token-e2e.ts");
+    writeFileSync(
+      file,
+      "function connect(opts) {\n  const host = opts.host;\n  const port = opts.port ?? 8080;\n  return { host, port };\n}\n",
+    );
+    await readRecorded(pi, file);
+
+    writeFileSync(
+      file,
+      "function connect(opts) {\n    const host = opts.host;\n    const port = opts.port ?? 8080;\n    return { host, port };\n}\n",
+    );
+    driftMtime(file);
+
+    const blocked = await editCall(pi, file, [
+      { oldText: "opts.port ?? 8080", newText: "opts.port ?? 9090" },
+    ]);
+    expect(blocked).toMatchObject({ block: true });
+  });
+
+  it("blocks the 0.1.8 insert-race 3-line and b3 full-block trace shapes", async () => {
+    const pi = createPiMock();
+    registerStaleReadObserver(pi as unknown as ExtensionAPI);
+
+    const insertFile = join(dir, "insert-race-3line-e2e.ts");
+    writeFileSync(insertFile, "aaa\nbbb\nccc\n");
+    await readRecorded(pi, insertFile);
+    writeFileSync(insertFile, "aaa\nbbb-x\nccc\n");
+    driftMtime(insertFile);
+    expect(
+      await editCall(pi, insertFile, [
+        { oldText: "aaa\nbbb\nccc", newText: "aaa\nbbb\nBB1\nBB2\nccc" },
+      ]),
+    ).toMatchObject({ block: true });
+
+    const b3File = join(dir, "b3-full-block-e2e.ts");
+    writeFileSync(b3File, "function a() {\n  return 1;\n}\nfunction b() {\n  return 2;\n}\n");
+    await readRecorded(pi, b3File);
+    writeFileSync(
+      b3File,
+      "function a() {\n  return 1;\n}\nfunction b() {\n  return 2; // drifted\n}\n",
+    );
+    driftMtime(b3File);
+    expect(
+      await editCall(pi, b3File, [
+        {
+          oldText: "function b() {\n  return 2;\n}",
+          newText: "function b() {\n  return 2;\n};",
+        },
+      ]),
+    ).toMatchObject({ block: true });
+  });
+
   it("lets whitespace-only drift proceed without a block (formatter shape)", async () => {
     const pi = createPiMock();
     registerStaleReadObserver(pi as unknown as ExtensionAPI);
