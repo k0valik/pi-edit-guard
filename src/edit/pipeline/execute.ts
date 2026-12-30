@@ -221,6 +221,10 @@ export function formatAmbiguousReason(diag: EditDiagnostic, path: string): strin
 }
 
 // Helper: format ambiguous-match alternatives into a compact block.
+// Shows the nearest distinct neighbor line(s) around each match instead of
+// echoing the matched text (which is identical across ambiguous hits); the
+// surrounding lines are what let the model pick the intended site without
+// an extra read/sed round-trip.
 export function formatAlternatives(
   alternatives: NearMissAlternative[],
   max = 2,
@@ -236,7 +240,20 @@ export function formatAlternatives(
       alt.startLine === alt.endLine
         ? `line ${alt.startLine}`
         : `lines ${alt.startLine}-${alt.endLine}`;
-    lines.push(`${prefix}  ${lineRange} (${pct}%): ${alt.candidate.slice(0, 200)}`);
+    const cliff = (text: string) => text.replace(/\s+/g, " ").trim().slice(0, 90);
+    const preview = alt.preview;
+    const matched = new Set((preview?.matched ?? []).map((l) => l.content.trim()));
+    const beforeLines = [...(preview?.before ?? [])].reverse();
+    const afterLines = preview?.after ?? [];
+    const before =
+      beforeLines.find((l) => l.content.trim() && !matched.has(l.content.trim())) ?? beforeLines[0];
+    const after =
+      afterLines.find((l) => l.content.trim() && !matched.has(l.content.trim())) ?? afterLines[0];
+    const context: string[] = [];
+    if (before && before.content.trim()) context.push(`before: ${cliff(before.content)}`);
+    if (after && after.content.trim()) context.push(`after: ${cliff(after.content)}`);
+    const detail = context.length > 0 ? context.join(" | ") : cliff(alt.candidate);
+    lines.push(`${prefix}  ${lineRange} (${pct}%): ${detail}`);
     shown++;
   }
   return lines.length > 0

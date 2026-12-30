@@ -100,6 +100,34 @@ describe("executeFile diagnostics", () => {
     expect(diags[0].alternatives![0].similarity).toBeGreaterThan(0);
   });
 
+  it("shows distinguishing neighboring context in ambiguous alternatives", async () => {
+    const content = [
+      "before-one",
+      "TARGET",
+      "after-one",
+      "gap",
+      "before-two",
+      "TARGET",
+      "after-two",
+    ].join("\n");
+    const result = await executeFile("test.txt", [{ oldText: "TARGET", newText: "NEW" }], {
+      readFile: () => Buffer.from(content),
+      writeFile: writeFileSync,
+      rename: () => {},
+      exists: () => true,
+      mkdir: () => {},
+    });
+
+    expect(result.isError).toBe(true);
+    const text = result.content.map((c) => c.text || "").join("\n");
+    expect(text).toContain("Alternatives (top 2):");
+    // The matched line itself is identical; the neighbor lines are what differ.
+    expect(text).toContain("before: before-one");
+    expect(text).toContain("after: after-one");
+    expect(text).toContain("before: before-two");
+    expect(text).toContain("after: after-two");
+  });
+
   it("returns overlap diagnostics for overlapping edits", async () => {
     const content = "hello world foo";
     const edits = [
