@@ -390,7 +390,7 @@ tool's entire window. Counters: `loopsBroken` / `errorsEnhanced`.
 
 ## 9 — Undo store (`platform/tools/undo.ts` + `history/store.ts`)
 
-Gated by `undoEnabled`. Append-only JSONL dump (`pi-better-toolcalls-undo-store.jsonl`) — one `{ path, record }`
+Gated by `undoEnabled` (when disabled, the `undo` tool is not registered and edits save no snapshots). Append-only JSONL dump (`pi-better-toolcalls-undo-store.jsonl`) — one `{ path, record }`
 line per put, `null`-record tombstones for deletes; last line per path wins. Single `O_APPEND` writes with looped
 `writeSync` (short-write safe) keep concurrent sessions from interleaving partial lines; reads are stateless
 (dump re-read per operation); malformed/torn lines skipped. FIFO compaction stages the full rewrite to a

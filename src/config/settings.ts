@@ -303,14 +303,15 @@ export const config = new ConfigManager<EditGuardConfig>({
     },
     {
       key: "undoEnabled",
-      label: "Undo History",
+      label: "Undo Tool",
       type: "boolean",
-      description: "Persist per-file undo history for the edit tool.",
+      description:
+        "Register the undo tool and persist per-file undo snapshots for the edit tool. When disabled, the undo tool is not registered and edits save no undo history.",
       value: cfg.undoEnabled,
       default: DEFAULTS.undoEnabled,
       valueDescriptions: {
-        on: "Active — edits can be undone",
-        off: "Suspended — no undo history",
+        on: "Active — undo tool available; edits save undo snapshots",
+        off: "Suspended — undo tool not registered; no undo snapshots saved",
       },
     },
     {

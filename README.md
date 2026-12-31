@@ -261,7 +261,7 @@ Intercepts `write` calls: the first attempt per file per session to overwrite an
 <details>
 <summary>Undo store details — click to expand</summary>
 
-The `undo` tool reverts the most recent `edit`-tool change on a file. Gated by `undoEnabled`.
+The `undo` tool reverts the most recent `edit`-tool change on a file. Gated by `undoEnabled`: when disabled, the tool is not registered and the `edit` tool saves no undo snapshots.
 
 - **Store**: append-only JSONL dump - one line per record, deletions append tombstones, last line per path wins. Single O_APPEND writes keep concurrent sessions from clobbering each other; reads are stateless (the dump is re-read every operation); torn/malformed lines are skipped, never fatal.
 - **Location**: `PI_UNDO_STORE_PATH` if set, else `<pi-agent-dir>/pi-better-toolcalls-undo-store.jsonl`, else `~/.local/state/pi-better-toolcalls/undo-store.jsonl`.

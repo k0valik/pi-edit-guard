@@ -26,7 +26,7 @@ Settings can also be changed at runtime with `/edit-guard:config`.
 | `overwriteGuardEnabled`     | `false`    | Block first `write` overwrite of an existing non-empty file per session. Useful for small local models that silently drop code by overwriting from memory — enable this to force them toward `edit`. |
 | `warningsEnabled`           | `true`     | TUI notifications for edit warnings.                                                                                                                                                                 |
 | `coherenceCheckEnabled`     | `false`    | Post-edit coherence checker (indentation jumps).                                                                                                                                                     |
-| `undoEnabled`               | `true`     | Per-file undo history.                                                                                                                                                                               |
+| `undoEnabled`               | `true`     | Register the `undo` tool and persist per-file undo history. When false, the tool is not registered and edits save no undo snapshots.                                                                 |
 | `undoMaxBytes`              | `5000000`  | Byte budget for the JSONL undo dump, FIFO eviction (clamped 64 KB - 50 MB).                                                                                                                          |
 | `outsideCwdAdvisoryEnabled` | `true`     | Emit a one-line advisory when a tool accesses a path outside the current working directory.                                                                                                          |
 | `telemetryEnabled`          | `true`     | Local audit trail — records what was fixed and which passes fired. Stays on your machine, never sent anywhere.                                                                                       |
@@ -76,7 +76,7 @@ Environment variables override file config. Boolean vars accept `1/0`, `true/fal
 | `EDIT_GUARD_OVERWRITE_GUARD_ENABLED`      | `false`    | Enable write guard for non-empty file overwrites                     |
 | `EDIT_GUARD_WARNINGS_ENABLED`             | `true`     | TUI notifications for edit warnings                                  |
 | `EDIT_GUARD_COHERENCE_CHECK_ENABLED`      | `false`    | Post-edit coherence checker                                          |
-| `EDIT_GUARD_UNDO_ENABLED`                 | `true`     | Enable per-file undo history                                         |
+| `EDIT_GUARD_UNDO_ENABLED`                 | `true`     | Enable the `undo` tool and per-file undo history                     |
 | `EDIT_GUARD_UNDO_MAX_BYTES`               | `5000000`  | Byte budget for undo store (clamped 64 KB - 50 MB)                   |
 | `EDIT_GUARD_OUTSIDE_CWD_ADVISORY_ENABLED` | `true`     | Emit advisory when a tool accesses a path outside cwd                |
 | `EDIT_GUARD_TELEMETRY_ENABLED`            | `true`     | Forward guard events to the session audit trail (`edit-guard:event`) |
